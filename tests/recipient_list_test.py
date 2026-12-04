@@ -19,7 +19,7 @@ alarms only because it wrote itself into the list.
      workstation, and the example also sends the alarm to the local-broadcast entry (its own
      TX log line: no other socket can share the example's port).
   4. Released: a to-normal ConfirmedEventNotification reaches the workstation.
-  5. Failure Mode: a Recipient_List write that is not a list of BACnetDestination is refused,
+  5. When it fails: a Recipient_List write that is not a list of BACnetDestination is refused,
      and the list is unchanged.
 """
 import sys
@@ -92,7 +92,7 @@ def main():
                notification.describe() if notification else
                f"got {[received.describe() for received in workstation.notifications_since(mark)]}")
 
-        # --- 5. Failure Mode ----------------------------------------------------------------------
+        # --- 5. When it fails ----------------------------------------------------------------------
         answer = setup.write(workstation, args.port, CRIMSON, PROPERTY_RECIPIENT_LIST,
                              wiretest.application_unsigned(5))
         record("A Recipient_List write that is not a list of BACnetDestination is refused",

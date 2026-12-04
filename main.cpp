@@ -5,67 +5,40 @@
 // BACnet Profile Example - B-EC (Elevator Controller) - C++
 //
 // This example implements the BACnet "B-EC" (Elevator Controller) device
-// profile: everything the B-EM (Elevator Monitor) example demonstrates, PLUS
-// commands. Where a B-EM only ever reports what an elevator installation is
-// doing, a B-EC is the controller a management station actually directs: it
-// accepts WriteProperty/WritePropertyMultiple to a set of commandable outputs,
-// a landing call on the Elevator Group, TimeSynchronization, and
-// ReinitializeDevice.
+// profile, ANSI/ASHRAE 135-2024 Annex L.13.2: "A B-EC device performs elevator
+// control. It supports limited modification of its elevator objects by another
+// device." A client writes a landing call to the Elevator Group and the car (a
+// simulation here - see section 9) answers it: it travels to the floor, opens
+// its door, and the call clears. The device also reports what the elevator is
+// doing, with COV and alarms, and accepts writes to three commandable outputs,
+// TimeSynchronization and ReinitializeDevice. tests/ proves each of these on the
+// wire.
 //
-// A B-EC (ANSI/ASHRAE 135, Annex L.13.2) must support:
+// A B-EC (the Annex L.13 table) must support:
 //
 //     DS-RP-B, DS-RPM-B       - ReadProperty + ReadPropertyMultiple,
-//     DS-WP-B, DS-WPM-B       - WriteProperty + WritePropertyMultiple (NEW vs B-EM),
-//     DS-COV-B                - SubscribeCOV (plain, whole-object),
-//     DS-COVM-B               - SubscribeCOVPropertyMultiple,
+//     DS-WP-B, DS-WPM-B       - WriteProperty + WritePropertyMultiple,
+//     DS-COV-B, DS-COVM-B     - SubscribeCOV, SubscribeCOVPropertyMultiple,
 //     AE-N-I-B                - generate intrinsic alarm/event notifications,
-//     AE-ACK-B                - accept AcknowledgeAlarm,
-//     AE-INFO-B               - answer GetEventInformation,
-//     DM-DDB-A                - initiate discovery (NEW vs B-EM: send Who-Is,
-//                               not just answer it),
-//     DM-DDB-B, DM-DOB-B      - Who-Is/I-Am, Who-Has/I-Have (answer),
+//     AE-ACK-B, AE-INFO-B     - accept AcknowledgeAlarm, answer GetEventInformation,
+//     DM-DDB-A, DM-DDB-B      - Who-Is/I-Am (initiate and answer),
+//     DM-DOB-B                - Who-Has/I-Have,
 //     DM-DCC-B                - DeviceCommunicationControl,
-//     DM-TS-B (or DM-UTC-B)   - TimeSynchronization (NEW vs B-EM),
-//     DM-RD-B                 - ReinitializeDevice (NEW vs B-EM).
+//     DM-TS-B (or DM-UTC-B)   - TimeSynchronization (this example: local time),
+//     DM-RD-B                 - ReinitializeDevice.
 //
-// WHAT IS NOT IMPLEMENTED (see README.md "What this example does NOT do" +
-// TODO.md): nothing required by B-EC is missing at this stack pin.
+// TODO.md lists the stack limits and the open work.
 //
-// This example seeds from B-EM and grafts in three feature blocks that
-// are canonical elsewhere in the series, unchanged:
+// THE LANDING CALL. Elevator Group 1 ("Maroon")'s Landing_Call_Control is
+// writable: this example registers
+// BACnetStack_RegisterCallbackSetElevatorGroupLandingCallControl (section 4), so
+// a WriteProperty naming a floor and a direction (or a destination) is accepted
+// and goes to the car simulation - a real installation forwards it to the
+// elevator. A call the group cannot serve is refused; a call while the car is
+// faulted waits, unassigned. The same GetListElevatorGroupLandingCallStatus
+// callback answers reads of both Landing_Call_Control and Landing_Calls, told
+// apart by its propertyIdentifier.
 //
-//     F-OUTPUTS   - commandable Analog/Binary/Multi-State Output objects (the
-//                   Commandable struct, SetPropertyWritable(Present_Value), the
-//                   Set/Null callbacks) - canonical in B-SA-CPP, copied here
-//                   verbatim (constants, struct, helpers, callbacks).
-//     F-TIMESYNC  - TimeSynchronization + Local_Date/Local_Time - canonical in
-//                   B-LD-CPP, copied here verbatim (SyncedDateTime,
-//                   InitSyncedDateTimeFromHost, SetSystemTime, GetPropertyDate/Time).
-//     F-REINIT    - ReinitializeDevice with a deferred (post-ACK) restart -
-//                   canonical pattern shared by B-AAC/B-ASC/B-LSC, copied here
-//                   verbatim (PasswordAccepted, ReinitializeDevice, the
-//                   CASExampleHelper::RequestRestart/RestartDue main-loop block).
-//
-// F-COVM and F-ELEVATOR (the Elevator Group / Lift / Escalator object family)
-// are UNCHANGED from B-EM - see that repo's main.cpp for their original
-// commentary, reproduced below wherever the code itself is unchanged.
-//
-// THE ONE GENUINELY NEW ELEVATOR PIECE: Elevator Group 1 ("Maroon")'s
-// Landing_Call_Control property, which B-EM deliberately leaves out (see its
-// file header). This example registers
-// BACnetStack_RegisterCallbackSetElevatorGroupLandingCallControl, so a
-// WriteProperty naming a floor and a direction (or a destination) is accepted -
-// the "controller" half of "Elevator Controller" - and SERVED: the simulated car
-// (simulation/ElevatorCar.cpp, the same one B-EM monitors) travels to the floor,
-// opens its door, and the call leaves Landing_Calls. A call to a floor the car
-// does not serve is refused; a call while the car is faulted waits, unassigned.
-// The last call is read back through the SAME GetListElevatorGroupLandingCallStatus callback
-// B-EM registered, now also serving LandingCallControl (distinguished from
-// LandingCalls by the propertyIdentifier parameter, which B-EM's read-only
-// version ignored because it only ever answered LandingCalls).
-//
-// The device keeps the three base sensors, the elevator object family, and the
-// alarming Notification Class from B-EM, and ADDS three commandable outputs.
 // Each object has a colour name (the convention shared across this example
 // series):
 //
@@ -74,13 +47,13 @@
 //     Analog Input  1            "Bronze"       (REAL, degrees Celsius; read-only)
 //     Binary Input  1            "Emerald"      (active / inactive; read-only)
 //     Multi-State Input 1        "Hot Pink"     (state 1..3; read-only)
-//     Analog Output 1            "Chartreuse"   (REAL setpoint; commandable - NEW)
-//     Binary Output 1            "Fuchsia"      (active/inactive; commandable - NEW)
-//     Multi-State Output 1       "Indigo"       (state 1..3; commandable - NEW)
+//     Analog Output 1            "Chartreuse"   (REAL setpoint; commandable)
+//     Binary Output 1            "Fuchsia"      (active/inactive; commandable)
+//     Multi-State Output 1       "Indigo"       (state 1..3; commandable)
 //     Network Port 1             "Vermilion"    (the BACnet/IP port - required)
 //     Elevator Group 1           "Maroon"       (groups Mauve; a group of Lifts;
-//                                                Landing_Call_Control now writable)
-//     Lift 1                     "Mauve"        (the SIMULATED car: position, direction, door;
+//                                                Landing_Call_Control writable)
+//     Lift 1                     "Mauve"        (the simulated car: position, direction, door;
 //                                                CHANGE_OF_STATE on Passenger_Alarm,
 //                                                FAULT_LISTED on Fault_Signals)
 //     Escalator 1                "Mint"         (not part of the Elevator Group - escalators
@@ -88,47 +61,43 @@
 //     Positive Integer Value 1   "Turquoise"    (the Elevator Group's Machine_Room_ID target -
 //                                                must be added BEFORE the Elevator Group, below)
 //     Notification Class 1       "Crimson"      (routes Mauve's alarm and fault events;
-//                                                Recipient_List WRITABLE)
+//                                                Recipient_List writable)
 //
-// ALARMING: as B-EM. Lift 1 ("Mauve") arms the two algorithms cl. 12.59 names:
+// ALARMING: Lift 1 ("Mauve") arms the two algorithms cl. 12.59 names:
 // CHANGE_OF_STATE on Passenger_Alarm (the car's alarm button - the 's' key or the
 // test-only control channel; it is not writable through any API) and FAULT_LISTED
 // on Fault_Signals (the simulated car raises DOOR_CLOSING_FAULT when its door
 // cannot close). Both notify Notification Class 1 ("Crimson")'s recipients.
 //
-// COVM: unchanged from B-EM. Analog Input 1 ("Bronze") has both its Present_Value
-// and Status_Flags marked subscribable.
+// COV: Analog Input 1 ("Bronze") has both its Present_Value and Status_Flags
+// marked subscribable, so one SubscribeCOVPropertyMultiple can name both.
 //
 // To be a conformant BACnet device (Protocol_Revision 30) each object must
 // expose its full set of REQUIRED properties. Most are generated by the stack
 // (Object_Identifier, Object_Type, Status_Flags, Object_List, Protocol_*). The
 // elevator objects are unusual: the stack stores only a handful of their
 // properties (see the comment above BACnetStack_AddElevatorGroupObject /
-// BACnetStack_AddLiftOrEscalatorObject in CASBACnetStackDLL.h) - EVERYTHING else
-// must come from this file's Get* callbacks. Skip one and the stack does NOT
-// error loudly: Car_Position/Car_Moving_Direction/Car_Door_Status/Passenger_Alarm
-// on a Lift (and Operation_Direction/Passenger_Alarm on an Escalator) are the one
-// place the stack DOES refuse to invent a value (value-not-initialized) - but
-// Out_Of_Service silently reports false and Object_Name silently reports
-// "undefined" if you forget it, exactly the duplicate-name trap the B-AAC
-// example's callback comments warn about. Walk every callback below when you add
-// an object, and diff its required properties against a working one.
+// BACnetStack_AddLiftOrEscalatorObject in CASBACnetStackDLL.h) - everything else
+// comes from this file's Get callbacks. Car_Position, Car_Moving_Direction,
+// Car_Door_Status and Passenger_Alarm on a Lift (and Operation_Direction and
+// Passenger_Alarm on an Escalator) fail to read if you forget them; Out_Of_Service
+// silently reads false and Object_Name "Object <type>,<instance>". Walk every
+// callback below when you add an object, and compare its required properties
+// with a working one.
 //
 // Interactive keys (handled by the shared helper): h = help, q = quit,
-// up/down = nudge Analog Input 1 by +/-1.1 (also the F-COVM demonstration), d =
-// DM-DDB-A: broadcast a demo Who-Is on demand (see docs/menu-keys.md - the same
-// key B-LS claims for its own remote-discovery demo), s = press/release the
-// car's passenger alarm button (Simulation). Command line: --port <n>,
-// --deviceID <n>, --deviceName <text>, --xml. The Wire Tests use two TEST-ONLY environment variables,
-// BEC_SIMULATION_CONTROL_PORT and BEC_TEST_EVENT_RECIPIENT_PORT (README "What is
-// Simulation").
+// up/down = nudge Analog Input 1 by +/-1.1, d = broadcast a Who-Is (DM-DDB-A),
+// s = press/release the car's passenger alarm button (the simulation).
+// Command line: --port <n>, --deviceID <n>, --deviceName <text>, --xml. The Wire
+// Tests use two test-only environment variables, BEC_SIMULATION_CONTROL_PORT and
+// BEC_TEST_EVENT_RECIPIENT_PORT (README "What is simulated").
 //
 // All the UDP/stack plumbing lives in common/CASExampleHelper so this file can
 // stay focused on the BACnet logic.
 // =============================================================================
 
 #if defined(_WIN32) && !defined(_CRT_SECURE_NO_WARNINGS)
-#define _CRT_SECURE_NO_WARNINGS // sscanf (%15s, bounded) / getenv in the test-only Simulation hooks: C4996 is noise
+#define _CRT_SECURE_NO_WARNINGS // sscanf (%15s, bounded) / getenv in the test-only simulation hooks: C4996 is noise
 #endif
 
 #include "CASExampleHelper.h"
@@ -136,15 +105,15 @@
 #include "CASBACnetStackAdapter.h" // the CAS BACnet Stack C API (BACnetStack_*); call
                                     // LoadBACnetFunctions() before any BACnetStack_* call -
                                     // see the top of main() below.
-#include "ElevatorCar.h"            // SIMULATION: the lift car this controller runs
-#include "SimulationControl.h"      // SIMULATION, TEST ONLY: the Wire Tests' hands on it
+#include "ElevatorCar.h"            // the simulated lift car this controller runs
+#include "SimulationControl.h"      // test only: how the Wire Tests drive the simulation
 
-#include <chrono> // steady_clock - the car Simulation's clock
+#include <chrono> // steady_clock - the car simulation's clock
 #include <stdio.h>
 #include <stdlib.h> // getenv, strtol - the test-only event recipient
 #include <string.h>
 #include <string>
-#include <time.h> // time() - F-TIMESYNC's host clock
+#include <time.h> // time() - the host clock that seeds Local_Date/Local_Time
 #include <vector>
 
 #if defined(_WIN32)
@@ -156,7 +125,7 @@
 using namespace CASBACnetStackExampleConstants;
 
 // -----------------------------------------------------------------------------
-// 1. Example + device configuration
+// 1. Configuration: the device's identity, its objects and their values
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet B-EC (Elevator Controller) Example - C++";
 static const char* APP_VERSION = "1.3.1";
@@ -175,6 +144,8 @@ static uint32_t g_deviceInstance = 389013;
 //
 // This block is the ship checklist. Every constant below has a note saying what
 // to change it to; nothing here is safe to leave at its example value.
+// The full checklist for a new device:
+//   https://bacnetstack.com/documentation/getting-started/new-device-checklist/
 // -----------------------------------------------------------------------------
 
 // Your BACnet Vendor Identifier. 389 = Chipkin Automation Systems; change this
@@ -213,8 +184,7 @@ static const char* DEVICE_DESCRIPTION =
 //                 to identify your device in a discovery tool.
 // Application_Software_Version (12) is just APP_VERSION - one source of
 // truth, so it can never drift from what --version/the startup banner
-// prints (it used to be a separate hardcoded "1.0.0" constant nobody
-// updated as APP_VERSION advanced).
+// prints.
 //
 // Firmware_Revision (44) names the underlying platform/stack, not this
 // example's own version - built at runtime from the CAS BACnet Stack's own
@@ -235,17 +205,13 @@ static std::string g_firmwareRevision;
 static const char* DCC_PASSWORD = "";  // "" = no password required
 
 // The base sensor objects (all instance 1) and their colour names. Every example
-// in the series carries these three plus the Network Port - see docs/colour-table.md.
+// in the series carries these three plus the Network Port.
 static const uint32_t ANALOG_INPUT_INSTANCE = 1;       // "Bronze"
 static const uint32_t BINARY_INPUT_INSTANCE = 1;       // "Emerald"
 static const uint32_t MULTI_STATE_INPUT_INSTANCE = 1;  // "Hot Pink"
 static const uint32_t MULTI_STATE_INPUT_NUMBER_OF_STATES = 3;
 
-// -----------------------------------------------------------------------------
-// F-OUTPUTS (canonical in B-SA-CPP, copied here verbatim): three commandable
-// output objects - the NEW part of this profile versus B-EM. Colour names per
-// docs/colour-table.md.
-// -----------------------------------------------------------------------------
+// --- The three commandable outputs (DS-WP-B) ---------------------------------
 static const uint32_t ANALOG_OUTPUT_INSTANCE = 1;        // "Chartreuse"
 static const uint32_t BINARY_OUTPUT_INSTANCE = 1;        // "Fuchsia"
 static const uint32_t MULTI_STATE_OUTPUT_INSTANCE = 1;   // "Indigo"
@@ -323,7 +289,6 @@ static bool ReadPrioritySlot(const Commandable* c, uint32_t propertyIdentifier,
 // The Network Port object - every BACnet device must have one. It represents
 // the BACnet/IP port this device communicates on.
 static const uint32_t NETWORK_PORT_INSTANCE = 1;       // "Vermilion"
-static const uint32_t MAX_APDU_LENGTH = 1476;          // BACnet/IP APDU length
 
 // BACnet/IP addressing the Network Port reports. The IP address and subnet mask
 // are filled in at start-up from the host's primary interface; the gateway is
@@ -335,7 +300,7 @@ static uint8_t g_ipDefaultGateway[4] = { 0, 0, 0, 0 };
 static uint16_t g_bacnetIpUdpPort = 47808;
 
 // Analog Input 1's live present value (degrees Celsius). Starts at 21.5 and is
-// nudged by the up/down arrow keys - this is also the F-COVM demonstration
+// nudged by the up/down arrow keys - this is also the COV demonstration
 // value: a SubscribeCOVPropertyMultiple naming Present_Value AND Status_Flags
 // fires one multi-property notification when this changes.
 static float g_analogInput1Value = 21.5f;
@@ -348,11 +313,9 @@ static float g_analogInput1Value = 21.5f;
 static const uint32_t PROPERTY_IDENTIFIER_COV_INCREMENT = 22;
 static const float ANALOG_INPUT_COV_INCREMENT = 1.0f;
 
-// -----------------------------------------------------------------------------
-// F-ELEVATOR: object-type / property-identifier numbers not already in
-// CASBACnetStackExampleConstants.h (verified against BACnetObjectType.h /
-// BACnetPropertyIdentifier.h at the pin 64b2cfac5, 6.0.23).
-// -----------------------------------------------------------------------------
+// --- The elevator objects: type and property numbers -------------------------
+// Object-type and property-identifier numbers not already in
+// CASBACnetStackExampleConstants.h (ANSI/ASHRAE 135-2024 clause 21).
 static const uint16_t OBJECT_TYPE_ELEVATOR_GROUP = 57;
 static const uint16_t OBJECT_TYPE_ESCALATOR = 58;
 static const uint16_t OBJECT_TYPE_LIFT = 59;
@@ -365,7 +328,7 @@ static const uint32_t PROPERTY_IDENTIFIER_CAR_POSITION = 458;
 static const uint32_t PROPERTY_IDENTIFIER_ESCALATOR_MODE = 462;
 static const uint32_t PROPERTY_IDENTIFIER_FAULT_SIGNALS = 463;
 static const uint32_t PROPERTY_IDENTIFIER_GROUP_MODE = 467;
-static const uint32_t PROPERTY_IDENTIFIER_LANDING_CALL_CONTROL = 471; // NEW vs B-EM: now writable
+static const uint32_t PROPERTY_IDENTIFIER_LANDING_CALL_CONTROL = 471; // writable (section 4)
 static const uint32_t PROPERTY_IDENTIFIER_LANDING_CALLS = 470;
 static const uint32_t PROPERTY_IDENTIFIER_LANDING_DOOR_STATUS = 472;
 static const uint32_t PROPERTY_IDENTIFIER_OPERATION_DIRECTION = 477;
@@ -403,7 +366,7 @@ static const uint32_t ESCALATOR_OPERATION_DIRECTION_UP_RATED_SPEED = 2;
 // BACnetEscalatorModeEnum (BACnetEscalatorMode.h)
 static const uint32_t ESCALATOR_MODE_UP = 2;
 
-// --- F-ELEVATOR: Elevator Group 1 "Maroon", Lift 1 "Mauve", Escalator 1 "Mint" -
+// --- Elevator Group 1 "Maroon", Lift 1 "Mauve", Escalator 1 "Mint" -----------
 // Maroon groups Mauve (isGroupOfLifts = true); Mint is NOT part of an Elevator
 // Group of Lifts, so it is added with the spec's "no reference" sentinel
 // (4194303, NETWORK_PORT_REFERENCE_PORT_NONE reused - the same constant serves
@@ -416,20 +379,20 @@ static const uint8_t LIFT_INSTALLATION_ID = 1;
 static const uint8_t ESCALATOR_GROUP_ID = 1;               // Mint is not grouped, but still carries an ID
 static const uint8_t ESCALATOR_INSTALLATION_ID = 1;
 // BACnetStack_AddElevatorGroupObject's machineRoomId names a Positive Integer
-// Value object (instance 1, colour "Turquoise" per docs/colour-table.md) that
+// Value object (instance 1, colour "Turquoise") that
 // THIS APPLICATION must add first - see the AddElevatorGroupObject call below
 // for why its own doc comment's "the stack will create it" is not what happens.
 static const uint32_t MACHINE_ROOM_ID_INSTANCE = 1;      // "Turquoise"
 static const uint32_t MACHINE_ROOM_ID_VALUE = 100;        // an arbitrary plausible room id
 static const uint32_t LIFT_NUMBER_OF_DOORS = 1;            // this Lift has one door (index 1)
 
-// --- SIMULATION: the lift car this controller runs (simulation/ElevatorCar.h) --
+// --- The simulated lift car this controller runs (simulation/ElevatorCar.h) --
 // A real B-EC drives its elevator over the elevator's own bus; here a simulated
-// car stands in for it - the same one B-EM monitors. It serves universal floors
-// 1..8 one floor at a time at a set speed, opens and closes its door at each
-// stop, and can be obstructed into a DOOR_CLOSING_FAULT. Unlike B-EM there are
-// no simulated passengers: the car moves only for the landing calls a BACnet
-// client writes to Landing_Call_Control (and the test-only "call" command).
+// car stands in for it (not BACnet code). It serves universal floors 1..8 one
+// floor at a time at a set speed, opens and closes its door at each stop, and
+// can be obstructed into a DOOR_CLOSING_FAULT. There are no simulated
+// passengers: the car moves only for the landing calls a BACnet client writes
+// to Landing_Call_Control (and the test-only "call" command).
 static const uint8_t LIFT_LOWEST_FLOOR = 1;
 static const uint8_t LIFT_HIGHEST_FLOOR = 8;
 static ElevatorSimulation::Car g_car(LIFT_LOWEST_FLOOR, LIFT_HIGHEST_FLOOR, LIFT_LOWEST_FLOOR);
@@ -445,7 +408,7 @@ static bool g_escalatorOutOfService = false;
 static bool g_escalatorPassengerAlarm = false;
 static bool g_escalatorPowerMode = true; // powered on
 
-// --- NEW vs B-EM: Elevator Group 1 "Maroon"'s landing calls ---------------------
+// --- Elevator Group 1 "Maroon"'s landing calls -------------------------------
 // 135-2024 cl. 12.58.10: "A write to this property is equivalent to a passenger
 // pressing a call button at a landing, indicating either desired direction of
 // travel or destination floor." g_queuedLandingCall is the last call written,
@@ -465,7 +428,7 @@ struct QueuedLandingCall {
 static QueuedLandingCall g_queuedLandingCall;
 static std::vector<QueuedLandingCall> g_landingCalls;
 
-// --- AE-N-I-B: Notification Class 1 "Crimson" routes Mauve's Passenger_Alarm --
+// --- Alarms (AE-N-I-B): Notification Class 1 "Crimson" routes Mauve's alarms -
 static const uint32_t NOTIFICATION_CLASS_INSTANCE = 1;     // "Crimson"
 // Notification priorities for the three transitions (lower = more urgent).
 // To-fault is Mauve's FAULT_LISTED fault algorithm on Fault_Signals (cl. 12.59:
@@ -474,8 +437,8 @@ static const uint8_t NC_PRIORITY_TO_OFFNORMAL = 100;
 static const uint8_t NC_PRIORITY_TO_FAULT = 50;
 static const uint8_t NC_PRIORITY_TO_NORMAL = 200;
 
-// Where Mauve's alarms are sent. See B-AAC's main.cpp for the full rationale -
-// this example seeds the ADDRESS form, defaulting to a LOCAL BROADCAST with
+// Where Mauve's alarms are sent. This example seeds the ADDRESS form of a
+// recipient, defaulting to a LOCAL BROADCAST with
 // UNCONFIRMED notifications, so any BACnet client on the subnet sees the alarm
 // without us knowing its address ahead of time. The seeded default is the entry
 // 135-2024 cl. 12.21 requires of a READ-ONLY list (kept here, as it suits an
@@ -484,7 +447,7 @@ static const uint8_t NC_PRIORITY_TO_NORMAL = 200;
 // directed-broadcast IP), all days, 00:00:00.00-23:59:59.99, Process
 // Identifier 0, unconfirmed, all transitions. The stack hands a send to an
 // empty MAC to HelperSendMessage with no connection string, which sends it to
-// the local subnet broadcast. Recipient_List is also WRITABLE (as on B-AAC), so
+// the local subnet broadcast. Recipient_List is also WRITABLE, so
 // a management station can point Crimson's alarms at itself; a written list
 // lasts until the example restarts (this example keeps no configuration on
 // disk - nothing else it is told over the network is persisted either).
@@ -542,38 +505,27 @@ static bool IsLandingCallFloor(uint8_t floor) {
 }
 
 // -----------------------------------------------------------------------------
-// 2. Property "get" callbacks
+// 2. Property Get callbacks: answer a client's ReadProperty
+//    https://bacnetstack.com/documentation/using-the-stack/serving-property-values/
 //
-// The stack calls these when a client reads a property. For each data type the
-// stack uses a separate callback. We return true (and fill *value) when we
-// recognise the (object, property) pair, and false otherwise.
+// The stack calls these when a client reads a property, one callback per data
+// type. Return true (and fill *value) for an (object, property) pair you serve,
+// and false for anything else.
 //
-// THE errorCode OUT-PARAMETER. Every Get callback ends with uint32_t* errorCode.
-// The stack PRESETS it to success (84) before the call, and reads it only if you
-// return false. That gives a declining callback two distinct meanings:
+// A false return is not always an error on the wire. The stack answers an error
+// only for the few properties it will not invent (Present_Value,
+// Number_Of_States, Relinquish_Default, Local_Date, Local_Time, and some Lift
+// and Escalator properties such as Car_Position and Passenger_Alarm). For any
+// other property it substitutes a default: Object_Name "Object
+// <type>,<instance>", Units no-units, otherwise a zero value. The last
+// argument, errorCode, is read only when you return false: set it only where
+// this device knows the read is wrong (here, only State_Text with an index past
+// the end).
 //
-//   1. return false and LEAVE errorCode ALONE  -> "I have no opinion on this
-//      property." The stack falls back to its own handling (see below).
-//   2. return false and SET *errorCode         -> "This read fails, with THIS
-//      BACnet error." The client gets exactly that Error-PDU.
-//
-// WHAT false-WITHOUT-AN-ERROR-CODE ACTUALLY DOES. It does NOT reliably produce a
-// BACnet error. The stack errors only for the handful of properties it refuses
-// to invent - on this device that includes Car_Position, Car_Moving_Direction,
-// Car_Door_Status and Passenger_Alarm on the Lift, and Operation_Direction and
-// Passenger_Alarm on the Escalator (value-not-initialized), on top of the usual
-// Present_Value / Number_Of_States / Relinquish_Default / Local_Date / Local_Time
-// / a Network Port's APDU_Length. For EVERYTHING ELSE a false return means the
-// stack SILENTLY SUBSTITUTES a default (Object_Name -> "undefined", Units ->
-// no-units, otherwise a datatype zero-value) - load-bearing for the required
-// properties this application does not serve, so it is not "fixed" here. Set
-// *errorCode ONLY where this device knows the read is wrong; the one such case
-// below is State_Text with an out-of-range array index.
-//
-// ADDING AN OBJECT? READ THIS FIRST. These callbacks are not uniformly strict -
-// see the file header comment above for the duplicate-Object_Name trap. Walk
-// every callback below when you add an instance, then read back every required
-// property of the new object and diff it against a working one.
+// Adding an object? Most callbacks match on type AND instance, so a new instance
+// falls through them silently. Walk every callback below when you add one, then
+// read back every required property of the new object and compare it with a
+// working one (TUTORIAL.md).
 // -----------------------------------------------------------------------------
 
 // REAL (floating point) - the Analog Input's Present_Value.
@@ -581,7 +533,7 @@ bool GetPropertyReal(const uint32_t deviceInstance, const uint16_t objectType,
                      const uint32_t objectInstance, const uint32_t propertyIdentifier,
                      float* value, const bool useArrayIndex,
                      const uint32_t propertyArrayIndex, uint32_t* errorCode) {
-    (void)errorCode; // see "THE errorCode OUT-PARAMETER" above: every catch-all here declines without naming an error
+    (void)errorCode; // every decline here leaves the error to the stack (see the section comment)
     if (deviceInstance != g_deviceInstance) {
         return false;
     }
@@ -601,7 +553,7 @@ bool GetPropertyReal(const uint32_t deviceInstance, const uint16_t objectType,
         *value = ANALOG_INPUT_COV_INCREMENT;
         return true;
     }
-    // F-OUTPUTS (NEW vs B-EM): Analog Output 1 (Chartreuse) - commandable. Serve
+    // Analog Output 1 (Chartreuse) - commandable. Serve
     // its Priority_Array slots and Relinquish_Default; a null slot declines so
     // GetPropertyBool below answers "slot is null".
     const Commandable* c = GetCommandable(objectType, objectInstance);
@@ -646,7 +598,7 @@ bool GetPropertyEnumerated(const uint32_t deviceInstance, const uint16_t objectT
             return true;
         }
     }
-    // F-OUTPUTS (NEW vs B-EM): Binary Output 1 (Fuchsia) - commandable Present_Value
+    // Binary Output 1 (Fuchsia) - commandable Present_Value
     // plus its required Polarity.
     const Commandable* c = GetCommandable(objectType, objectInstance);
     if (c != NULL && objectType == OBJECT_TYPE_BINARY_OUTPUT) {
@@ -670,9 +622,8 @@ bool GetPropertyEnumerated(const uint32_t deviceInstance, const uint16_t objectT
         }
     }
     // Units is REQUIRED on an Analog Input AND on an Analog Output. Serve BOTH -
-    // an Analog Output without this silently reads back "no units" (see B-SA's
-    // main.cpp for the full explanation of why a false return here is not safe
-    // to assume harmless).
+    // an Analog Output without this silently reads back "no units" (a false
+    // return here is not an error: the stack substitutes no-units).
     if (propertyIdentifier == PROPERTY_IDENTIFIER_UNITS &&
         ((objectType == OBJECT_TYPE_ANALOG_INPUT && objectInstance == ANALOG_INPUT_INSTANCE) ||
          (objectType == OBJECT_TYPE_ANALOG_OUTPUT && objectInstance == ANALOG_OUTPUT_INSTANCE))) {
@@ -686,7 +637,7 @@ bool GetPropertyEnumerated(const uint32_t deviceInstance, const uint16_t objectT
         return true;
     }
 
-    // --- F-ELEVATOR ----------------------------------------------------------
+    // --- The elevator objects -----------------------------------------------
     if (objectType == OBJECT_TYPE_ELEVATOR_GROUP && objectInstance == ELEVATOR_GROUP_INSTANCE &&
         propertyIdentifier == PROPERTY_IDENTIFIER_GROUP_MODE) {
         // Enabled automatically because isGroupOfLifts=true was passed to
@@ -772,10 +723,6 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
         return true;
     }
     if (objectType == OBJECT_TYPE_NETWORK_PORT && objectInstance == NETWORK_PORT_INSTANCE) {
-        if (propertyIdentifier == PROPERTY_IDENTIFIER_APDU_LENGTH) {
-            *value = MAX_APDU_LENGTH;
-            return true;
-        }
         if (propertyIdentifier == PROPERTY_IDENTIFIER_REFERENCE_PORT) {
             *value = NETWORK_PORT_REFERENCE_PORT_NONE;
             return true;
@@ -786,7 +733,7 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
         }
     }
 
-    // --- F-ELEVATOR ----------------------------------------------------------
+    // --- The elevator objects -----------------------------------------------
     if (objectType == OBJECT_TYPE_LIFT && objectInstance == LIFT_INSTANCE &&
         propertyIdentifier == PROPERTY_IDENTIFIER_CAR_POSITION) {
         // Required, NO STACK DEFAULT. The universal floor number of the car (cl. 12.59.14).
@@ -800,10 +747,8 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
     // reads/pages the individual elements - through GetPropertyEnumerated for
     // Car_Door_Status, or through the matching
     // GetSequenceLift*/GetListElevatorGroupLandingCallStatus callback for the
-    // other three. Skipping this made every one of those reads fail with
-    // BuildArrayProperty "failed to get the size of the array" - caught by
-    // testing against a real client, not by reading the doc comment, which
-    // does not mention this length-query step at all for these properties.
+    // other three. Skip this and every one of those reads fails, because the
+    // stack cannot get the size of the array.
     if (objectType == OBJECT_TYPE_LIFT && objectInstance == LIFT_INSTANCE &&
         useArrayIndex && propertyArrayIndex == 0 &&
         (propertyIdentifier == PROPERTY_IDENTIFIER_CAR_DOOR_STATUS ||
@@ -824,7 +769,7 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
         return true;
     }
 
-    // F-OUTPUTS (NEW vs B-EM): Multi-State Output 1 (Indigo) - commandable state
+    // Multi-State Output 1 (Indigo) - commandable state
     // number driven through the Priority_Array. Serve the array slots,
     // Relinquish_Default, and the required Number_Of_States.
     {
@@ -856,7 +801,7 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
 // BOOLEAN - Out_Of_Service is a required property of every input object, the
 // Network Port, the Lift and the Escalator; Passenger_Alarm (required, no stack
 // default) on the Lift and Escalator; Power_Mode (optional) on the Escalator;
-// (NEW vs B-EM) also the Priority_Array null-slot query for the three
+// and the Priority_Array null-slot query for the three
 // commandable outputs.
 bool GetPropertyBool(const uint32_t deviceInstance, const uint16_t objectType,
                      const uint32_t objectInstance, const uint32_t propertyIdentifier,
@@ -867,7 +812,7 @@ bool GetPropertyBool(const uint32_t deviceInstance, const uint16_t objectType,
         return false;
     }
 
-    // F-OUTPUTS (NEW vs B-EM): the stack asks "is this Priority_Array slot null?"
+    // The commandable outputs: the stack asks "is this Priority_Array slot null?"
     // with the boolean getter. Answer true (1) for a relinquished slot, false (0)
     // for a commanded one - this is how the stack knows which slots to skip when
     // computing Present_Value.
@@ -879,11 +824,12 @@ bool GetPropertyBool(const uint32_t deviceInstance, const uint16_t objectType,
         return true;
     }
 
-    // --- F-ELEVATOR ----------------------------------------------------------
+    // --- The elevator objects -----------------------------------------------
     if (objectType == OBJECT_TYPE_LIFT && objectInstance == LIFT_INSTANCE) {
         if (propertyIdentifier == PROPERTY_IDENTIFIER_PASSENGER_ALARM) {
             // Required, NO STACK DEFAULT. This is the alarm source (see the file
-            // header comment) - simulated on a timer, never written.
+            // header comment) - the 's' key or the test-only control channel
+            // presses the button; no client can write it.
             *value = g_liftPassengerAlarm;
             return true;
         }
@@ -962,11 +908,11 @@ static bool ReturnCharacterString(const char* text, char* value,
                                   uint8_t* encodingType) {
     uint32_t length = (uint32_t)strlen(text);
     // The stack offers a buffer of maxElementCount octets but holds at most
-    // maxElementCount - 1 (#2997): a value of exactly maxElementCount is refused
+    // maxElementCount - 1: a value of exactly maxElementCount is refused
     // and the property reads as an empty string.
     if (maxElementCount > 0 && length >= maxElementCount) {
-        // Truncate SILENTLY to fit the stack's buffer - see B-AAC's main.cpp for
-        // the full explanation of when this matters (STACK_OPTION_TARGET_EMBEDDED).
+        // Truncate SILENTLY to fit the stack's buffer. It matters for a build with a
+        // smaller string size (STACK_OPTION_TARGET_EMBEDDED).
         length = maxElementCount - 1;
     }
     memcpy(value, text, length);
@@ -1017,7 +963,6 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
         if (objectType == OBJECT_TYPE_MULTI_STATE_INPUT && objectInstance == MULTI_STATE_INPUT_INSTANCE) {
             return ReturnCharacterString("Hot Pink", value, valueElementCount, maxElementCount, encodingType);
         }
-        // F-OUTPUTS (NEW vs B-EM):
         if (objectType == OBJECT_TYPE_ANALOG_OUTPUT && objectInstance == ANALOG_OUTPUT_INSTANCE) {
             return ReturnCharacterString("Chartreuse", value, valueElementCount, maxElementCount, encodingType);
         }
@@ -1070,7 +1015,7 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
 }
 
 // -----------------------------------------------------------------------------
-// 2b. F-ELEVATOR list/sequence callbacks
+// 3. Elevator list callbacks: page through the elevator objects' lists
 //
 // These are the four elevator-specific callbacks the stack calls to page
 // through a property that is a LIST or a per-door ARRAY rather than a plain
@@ -1079,9 +1024,8 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
 // returning false on the first call - a completely legitimate, honest answer
 // that means "no calls right now".
 //
-// The FIFTH elevator callback, BACnetStack_RegisterCallbackSetElevatorGroupLandingCallControl -
-// the one that accepts a client's landing-call command - is section 2c below;
-// B-EM, the read-only monitor this example seeds from, leaves it out.
+// The fifth elevator callback, BACnetStack_RegisterCallbackSetElevatorGroupLandingCallControl -
+// the one that accepts a client's landing-call command - is section 4.
 // -----------------------------------------------------------------------------
 
 // FaultSignals (required on the Lift) - the car's active faults (cl. 12.59.32),
@@ -1118,7 +1062,7 @@ bool GetListOfEnumerations(const uint32_t deviceInstance, const uint16_t objectT
 // supportLandingCallStatus was passed to AddElevatorGroupObject). The stack
 // calls this for both, telling them apart by propertyIdentifier:
 //
-//   Landing_Call_Control (NEW vs B-EM) is ONE BACnetLandingCallStatus, not a
+//   Landing_Call_Control is ONE BACnetLandingCallStatus, not a
 //   list, so it must always have a value: the call SetElevatorGroupLandingCallControl
 //   (below) last accepted, or - before any call, or after a COLDSTART - floor 0,
 //   direction none. Returning false here fails the read with READ_ACCESS_DENIED.
@@ -1242,26 +1186,31 @@ bool GetSequenceLiftLandingDoorStatus(const uint32_t deviceInstance, const uint3
 }
 
 // -----------------------------------------------------------------------------
-// 2c. SetElevatorGroupLandingCallControl (NEW vs B-EM) - the "controller" half
-// of "Elevator Controller". B-EM deliberately leaves this UNREGISTERED and its
-// Elevator Group has no Landing_Call_Control at all (see its file header).
-// Registering it here is what turns this device from a monitor into a
-// controller: the stack decodes the WriteProperty's BACnetLandingCallStatus
-// SEQUENCE and hands us the fields, and the call is SERVED - the car is sent to
-// the floor, opens its door there, and the call clears (RunLandingCalls).
+// 4. Landing calls: accept a client's write to Landing_Call_Control (DS-WP-B)
 //
-// FAILURE MODE: a call to a floor this group's car does not serve (anything
-// outside floors 1..8, including floor 0) is refused: the callback returns false
-// and the WriteProperty is answered with an Error. This callback has no errorCode
-// out-parameter, so the error class/code is the stack's choice (TODO.md).
-// A call while the car is faulted is accepted: the passenger's call registers in
-// Landing_Calls, but it is not assigned to the car until the car recovers.
+// This callback is the "controller" half of "Elevator Controller": an elevator
+// monitor leaves it unregistered, and its Elevator Group has no
+// Landing_Call_Control. The stack decodes the WriteProperty's
+// BACnetLandingCallStatus SEQUENCE and hands us the fields, and the call is
+// served - the car is sent to the floor, opens its door there, and the call
+// clears (RunLandingCalls, section 9). A real installation forwards it to the
+// elevator controller's own bus here.
+//
+// When it fails: a call the group cannot serve is refused - a floor outside
+// 1..8 (floor 0 included), a destination outside 1..8 or equal to the call's
+// own floor, or a direction call whose direction is not up, down or
+// up-and-down. The callback returns false and the WriteProperty is answered
+// with an Error; the console says which of these it was. This callback has no
+// errorCode out-parameter, so the error class/code is the stack's choice
+// (TODO.md). A call while the car is faulted is accepted: the passenger's call
+// registers in Landing_Calls, but it is not assigned to the car until the car
+// recovers.
 // -----------------------------------------------------------------------------
-bool SetElevatorGroupLandingCallControl(const uint32_t deviceInstance, const uint32_t elevatorGroupInstance,
-                                        const uint8_t floorNumber, const uint8_t commandChoice,
-                                        const uint32_t bacnetLiftCarDirection, const uint8_t destination,
-                                        const bool useFloorText, const char* floorText,
-                                        const uint16_t floorTextLength) {
+static bool SetElevatorGroupLandingCallControl(const uint32_t deviceInstance, const uint32_t elevatorGroupInstance,
+                                               const uint8_t floorNumber, const uint8_t commandChoice,
+                                               const uint32_t bacnetLiftCarDirection, const uint8_t destination,
+                                               const bool useFloorText, const char* floorText,
+                                               const uint16_t floorTextLength) {
     (void)useFloorText;
     (void)floorText;
     (void)floorTextLength;
@@ -1269,14 +1218,27 @@ bool SetElevatorGroupLandingCallControl(const uint32_t deviceInstance, const uin
         return false;
     }
     const bool destinationCall = commandChoice == LANDING_CALL_COMMAND_DESTINATION;
-    const bool directionValid = bacnetLiftCarDirection == LIFT_CAR_DIRECTION_UP ||
-                                bacnetLiftCarDirection == LIFT_CAR_DIRECTION_DOWN ||
-                                bacnetLiftCarDirection == LIFT_CAR_DIRECTION_UP_AND_DOWN;
-    if (!g_car.Serves(floorNumber) || (destinationCall && (!g_car.Serves(destination) || destination == floorNumber)) ||
-        (!destinationCall && !directionValid)) {
-        printf("WriteProperty: Elevator Group 1 (Maroon) Landing_Call_Control REFUSED - floor %u%s is not "
-               "served by this group (floors %u..%u)\n", floorNumber, destinationCall ? " / destination" : "",
-               LIFT_LOWEST_FLOOR, LIFT_HIGHEST_FLOOR);
+    if (!g_car.Serves(floorNumber)) {
+        printf("WriteProperty: Elevator Group 1 (Maroon) Landing_Call_Control REFUSED - floor %u is not "
+               "served by this group (floors %u..%u)\n", floorNumber, LIFT_LOWEST_FLOOR, LIFT_HIGHEST_FLOOR);
+        return false;
+    }
+    if (destinationCall && !g_car.Serves(destination)) {
+        printf("WriteProperty: Elevator Group 1 (Maroon) Landing_Call_Control REFUSED - destination %u is not "
+               "served by this group (floors %u..%u)\n", destination, LIFT_LOWEST_FLOOR, LIFT_HIGHEST_FLOOR);
+        return false;
+    }
+    if (destinationCall && destination == floorNumber) {
+        printf("WriteProperty: Elevator Group 1 (Maroon) Landing_Call_Control REFUSED - destination %u is the "
+               "floor the call was made from\n", destination);
+        return false;
+    }
+    if (!destinationCall && bacnetLiftCarDirection != LIFT_CAR_DIRECTION_UP &&
+        bacnetLiftCarDirection != LIFT_CAR_DIRECTION_DOWN &&
+        bacnetLiftCarDirection != LIFT_CAR_DIRECTION_UP_AND_DOWN) {
+        printf("WriteProperty: Elevator Group 1 (Maroon) Landing_Call_Control REFUSED - direction %u is not "
+               "a landing call button (up %u, down %u or up-and-down %u)\n", bacnetLiftCarDirection,
+               LIFT_CAR_DIRECTION_UP, LIFT_CAR_DIRECTION_DOWN, LIFT_CAR_DIRECTION_UP_AND_DOWN);
         return false;
     }
     g_queuedLandingCall.hasQueuedCall = true;
@@ -1297,17 +1259,30 @@ bool SetElevatorGroupLandingCallControl(const uint32_t deviceInstance, const uin
 }
 
 // -----------------------------------------------------------------------------
-// 2d. DeviceCommunicationControl callback (DM-DCC-B)
+// 5. DeviceCommunicationControl and AcknowledgeAlarm: device management and
+//    alarm acknowledgement (DM-DCC-B, AE-ACK-B)
+//    https://bacnetstack.com/documentation/using-the-stack/device-communication-control/
 //
 // A management station sends DeviceCommunicationControl to tell a device to stop
-// or resume communicating. This is NOT a write to any BACnet object property -
-// it is a device-management service every profile above B-ASC must support. The
-// stack runs the actual enable/disable state machine; this callback validates
-// the optional password and logs. See B-AAC's main.cpp for the full explanation
-// of the errorCode contract on this callback (it has NO fallback - every false
-// return here MUST set *errorCode) and the Protocol_Revision >= 20 deprecation
-// of plain "disable". PasswordAccepted (below) is shared with ReinitializeDevice.
+// or resume initiating messages. The stack runs the enable/disable state machine
+// (and the optional re-enable timer); this callback checks the optional password
+// and logs. PasswordAccepted (below) is shared with ReinitializeDevice (section 8).
+//
+// Return true to accept. On a false return, set *errorCode to the error you
+// mean, on every path. If you leave it unset, DeviceCommunicationControl answers
+// SECURITY / password-failure (the stack presets that code) and
+// ReinitializeDevice answers SERVICES / service-request-denied.
+// DeviceCommunicationControl sends optional-functionality-not-supported and
+// service-request-denied as SERVICES errors, and any other code as SECURITY /
+// password-failure. Plain "disable" is deprecated since Protocol_Revision 20 and
+// the stack refuses it.
 // -----------------------------------------------------------------------------
+
+// The password check both services share. A device with no configured password
+// (DCC_PASSWORD == "") accepts any request. Compare the length first, then the
+// bytes - never strcmp a BACnet CharacterString, which may contain a NUL. The
+// password crosses the wire in PLAINTEXT, so it is a guard against accidents, not
+// a security boundary.
 static bool PasswordAccepted(const char* password, uint32_t passwordLength) {
     const uint32_t requiredLength = (uint32_t)strlen(DCC_PASSWORD);
     if (requiredLength == 0) {
@@ -1331,23 +1306,10 @@ bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t ena
         *errorCode = ERROR_CODE_OPTIONAL_FUNCTIONALITY_NOT_SUPPORTED;
         return false;
     }
-
-    const size_t requiredLength = strlen(DCC_PASSWORD);
-    if (requiredLength > 0) {
-        bool matches = (password != NULL) && (passwordLength == requiredLength);
-        if (matches) {
-            for (size_t i = 0; i < requiredLength; ++i) {
-                if (password[i] != DCC_PASSWORD[i]) {
-                    matches = false;
-                    break;
-                }
-            }
-        }
-        if (!matches) {
-            printf("DeviceCommunicationControl: REJECTED (password failure)\n");
-            *errorCode = ERROR_CODE_PASSWORD_FAILURE;
-            return false;
-        }
+    if (!PasswordAccepted(password, passwordLength)) {
+        printf("DeviceCommunicationControl: REJECTED (password failure)\n");
+        *errorCode = ERROR_CODE_PASSWORD_FAILURE;
+        return false;
     }
 
     const char* action = (enableDisable == DCC_ENABLE) ? "enable (resume communication)" :
@@ -1364,8 +1326,9 @@ bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t ena
 
 // AcknowledgeAlarm (AE-ACK-B). An operator acknowledges the Lift's Passenger_Alarm
 // alarm. The stack tracks the acknowledged state; this callback lets the
-// application react (and accept or reject). See B-AAC's main.cpp for why the
-// trailing parameters are left unnamed.
+// application react (and accept or reject). The parameters this example does not
+// use are left unnamed, so the compiler does not warn about them.
+// https://bacnetstack.com/documentation/using-the-stack/cov-alarms-trends/
 bool AcknowledgeAlarm(const uint32_t deviceInstance, const uint32_t /*acknowledgingProcessIdentifier*/,
                       const uint16_t eventObjectType, const uint32_t eventObjectInstance,
                       const uint16_t /*eventStateAcknowledged*/, const uint8_t /*eventTimeStampYear*/,
@@ -1397,8 +1360,7 @@ bool AcknowledgeAlarm(const uint32_t deviceInstance, const uint32_t /*acknowledg
 }
 
 // -----------------------------------------------------------------------------
-// 2e. F-OUTPUTS "set" callbacks (canonical in B-SA-CPP, copied here verbatim) -
-// DS-WP-B/DS-WPM-B, the other genuinely new capability versus B-EM.
+// 6. Property Set callbacks: accept a client's WriteProperty (DS-WP-B, DS-WPM-B)
 //
 // The stack calls these when a client sends WriteProperty to a commandable
 // output's Present_Value. The value arrives already decoded into the matching
@@ -1508,12 +1470,14 @@ bool SetPropertyNull(const uint32_t deviceInstance, const uint16_t objectType,
 }
 
 // -----------------------------------------------------------------------------
-// 2f. F-TIMESYNC (canonical in B-LD-CPP, copied here verbatim) - TimeSynchronization
-// (DM-TS-B). ONLY TimeSynchronization is registered below (SERVICE_TIME_SYNCHRONIZATION
-// in main()) - NOT UTCTimeSynchronization; this profile allows DM-TS-B *or* DM-UTC-B,
-// and this example does local time only (see B-LD's main.cpp for the wire-tested
-// rationale). Local_Date / Local_Time are served from g_syncedDateTime, seeded from
-// the host clock at start-up so a read before any sync still succeeds.
+// 7. The device clock: time synchronisation (DM-TS-B)
+//    https://bacnetstack.com/documentation/platforms/time/
+//
+// ONLY TimeSynchronization is enabled (SERVICE_TIME_SYNCHRONIZATION in main()) -
+// NOT UTCTimeSynchronization; this profile allows DM-TS-B *or* DM-UTC-B, and
+// this example does local time only. Local_Date / Local_Time are served from
+// g_syncedDateTime, seeded from the host clock at start-up so a read before any
+// sync still succeeds.
 // -----------------------------------------------------------------------------
 struct SyncedDateTime {
     bool valid = false;
@@ -1603,10 +1567,13 @@ bool GetPropertyTime(const uint32_t deviceInstance, const uint16_t objectType,
 }
 
 // -----------------------------------------------------------------------------
-// 2g. F-REINIT (canonical pattern shared by B-AAC/B-ASC/B-LSC, copied here
-// verbatim) - ReinitializeDevice (DM-RD-B). A management station asks the
-// device to restart. reinitializedState: 0 = COLDSTART, 1 = WARMSTART (2..6 are
-// backup/restore states this example does not support). Do NOT restart here:
+// 8. ReinitializeDevice: restart on a client's request (DM-RD-B)
+//    https://bacnetstack.com/documentation/using-the-stack/reinitialize-device/
+//
+// A management station asks the device to restart, with the same password check
+// as DeviceCommunicationControl (section 5). reinitializedState: 0 = COLDSTART,
+// 1 = WARMSTART (2..6 are backup/restore states this example does not support).
+// Do NOT restart here:
 // returning true only tells the stack the request was accepted (the SimpleACK
 // has not gone out on the wire yet) - record a deadline via
 // CASExampleHelper::RequestRestart and let the main loop act once the ACK has
@@ -1644,8 +1611,11 @@ bool ReinitializeDevice(const uint32_t deviceInstance, const uint32_t reinitiali
 }
 
 // -----------------------------------------------------------------------------
-// 2h. SIMULATION: running the car, serving landing calls, telling the stack
+// 9. The elevator car simulation: runs the car, serves landing calls, and tells
+//    the stack what changed
 //
+// The car itself (simulation/) is not BACnet code; a real B-EC drives its
+// elevator here instead.
 // BACnetStack_UpdateValue is what makes COV and the event/fault algorithms see
 // a value this application serves - without it the car could move and no
 // subscriber or alarm recipient would ever hear of it.
@@ -1775,7 +1745,7 @@ static void LocalBroadcastConnString(uint8_t out[6]) {
 }
 
 // -----------------------------------------------------------------------------
-// 3. main()
+// 10. main(): load the stack, create the device and its objects, then run it
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv) {
     // Show printf output immediately, even when stdout is piped to a file.
@@ -1828,31 +1798,34 @@ int main(int argc, char** argv) {
                "will report 0.0.0.0.\n");
     }
 
-    // F-TIMESYNC: seed Local_Date/Local_Time from the host clock so they read
+    // The device clock (section 7): seed Local_Date/Local_Time from the host clock so they read
     // back something valid even before any TimeSynchronization arrives.
     InitSyncedDateTimeFromHost();
 
     // --- Register callbacks -------------------------------------------------
+    // Tell the helper which Network Port object owns the socket it just bound.
     CASExampleHelper::SetNetworkPortInstance(NETWORK_PORT_INSTANCE);
+    // The transport + time callbacks are shared boilerplate.
     CASExampleHelper::RegisterCommonCallbacks();
+    // The property callbacks are specific to this example (sections 2, 3, 4 and 6).
+    // https://bacnetstack.com/documentation/api-reference/property-callbacks/
     BACnetStack_RegisterCallbackGetPropertyReal(GetPropertyReal);
     BACnetStack_RegisterCallbackGetPropertyEnumerated(GetPropertyEnumerated);
     BACnetStack_RegisterCallbackGetPropertyUnsignedInteger(GetPropertyUnsignedInteger);
     BACnetStack_RegisterCallbackGetPropertyCharacterString(GetPropertyCharString);
     BACnetStack_RegisterCallbackGetPropertyBool(GetPropertyBool);
     BACnetStack_RegisterCallbackGetPropertyOctetString(GetPropertyOctetString);
-    // F-TIMESYNC: Local_Date / Local_Time.
+    // Local_Date / Local_Time (section 7).
     BACnetStack_RegisterCallbackGetPropertyDate(GetPropertyDate);
     BACnetStack_RegisterCallbackGetPropertyTime(GetPropertyTime);
-    // F-ELEVATOR: the list/sequence callbacks. NEW vs B-EM: the fifth, write-side
-    // elevator callback IS now registered - see section 2c.
+    // The elevator list callbacks (section 3) and the landing-call write (section 4).
     BACnetStack_RegisterCallbackGetListOfEnumerations(GetListOfEnumerations);
     BACnetStack_RegisterCallbackGetListElevatorGroupLandingCallStatus(GetListElevatorGroupLandingCallStatus);
     BACnetStack_RegisterCallbackGetSequenceLiftAssignedLandingCall(GetSequenceLiftAssignedLandingCall);
     BACnetStack_RegisterCallbackGetSequenceLiftRegisteredCarCall(GetSequenceLiftRegisteredCarCall);
     BACnetStack_RegisterCallbackGetSequenceLiftLandingDoorStatus(GetSequenceLiftLandingDoorStatus);
-    BACnetStack_RegisterCallbackSetElevatorGroupLandingCallControl(SetElevatorGroupLandingCallControl); // NEW vs B-EM
-    // F-OUTPUTS: the "set" callbacks that make this a controller (DS-WP-B/DS-WPM-B).
+    BACnetStack_RegisterCallbackSetElevatorGroupLandingCallControl(SetElevatorGroupLandingCallControl);
+    // The Set callbacks that make this a controller (DS-WP-B/DS-WPM-B, section 6).
     BACnetStack_RegisterCallbackSetPropertyReal(SetPropertyReal);
     BACnetStack_RegisterCallbackSetPropertyEnumerated(SetPropertyEnumerated);
     BACnetStack_RegisterCallbackSetPropertyUnsignedInteger(SetPropertyUnsignedInteger);
@@ -1860,8 +1833,8 @@ int main(int argc, char** argv) {
     // Device-management + alarming callbacks this profile needs.
     BACnetStack_RegisterCallbackDeviceCommunicationControl(DeviceCommunicationControl); // DM-DCC-B
     BACnetStack_RegisterCallbackAcknowledgeAlarm(AcknowledgeAlarm);                     // AE-ACK-B
-    BACnetStack_RegisterCallbackReinitializeDevice(ReinitializeDevice);                 // DM-RD-B (NEW vs B-EM)
-    BACnetStack_RegisterCallbackSetSystemTime(SetSystemTime);                          // DM-TS-B (NEW vs B-EM)
+    BACnetStack_RegisterCallbackReinitializeDevice(ReinitializeDevice);                 // DM-RD-B
+    BACnetStack_RegisterCallbackSetSystemTime(SetSystemTime);                          // DM-TS-B
 
     // --- Create the device --------------------------------------------------
     if (!BACnetStack_AddDevice(g_deviceInstance)) {
@@ -1870,8 +1843,7 @@ int main(int argc, char** argv) {
     }
 
     // Enable the services a B-EC must execute. We set each one explicitly so the
-    // profile requirements are obvious. NEW vs B-EM: WriteProperty, WritePropertyMultiple,
-    // ReinitializeDevice, TimeSynchronization.
+    // profile requirements are obvious.
     const struct { uint32_t service; const char* name; } services[] = {
         { SERVICE_READ_PROPERTY,                 "ReadProperty (DS-RP-B)" },
         { SERVICE_READ_PROPERTY_MULTIPLE,        "ReadPropertyMultiple (DS-RPM-B)" },
@@ -1908,7 +1880,7 @@ int main(int argc, char** argv) {
     }
 
     // Discovery: Who-Is/I-Am (DM-DDB-B) and Who-Has/I-Have (DM-DOB-B) - answer.
-    // NEW vs B-EM (DM-DDB-A): this profile also INITIATES discovery, demonstrated
+    // DM-DDB-A: this profile also INITIATES discovery, demonstrated
     // on demand with the 'd' key (see the main loop below), not unconditionally
     // at start-up - enabling the service is what lets BACnetStack_SendWhoIs work.
     if (!BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_WHO_IS, true) ||
@@ -1933,7 +1905,7 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // --- Add the commandable OUTPUT objects (F-OUTPUTS, NEW vs B-EM) --------
+    // --- Add the commandable output objects ----------------------------------
     if (!BACnetStack_AddObject(g_deviceInstance, OBJECT_TYPE_ANALOG_OUTPUT, ANALOG_OUTPUT_INSTANCE)) {
         printf("Error: Failed to add Analog Output %u (Chartreuse).\n", ANALOG_OUTPUT_INSTANCE);
         return 1;
@@ -1948,6 +1920,7 @@ int main(int argc, char** argv) {
     }
 
     // --- Add the Network Port object ----------------------------------------
+    // https://bacnetstack.com/documentation/data-links/bacnet-ip/network-port/
     if (!BACnetStack_AddNetworkPortObject(
             g_deviceInstance, NETWORK_PORT_INSTANCE,
             NETWORK_PORT_NETWORK_TYPE_IPV4,
@@ -1978,11 +1951,11 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // --- F-OUTPUTS (NEW vs B-EM): make the three output objects commandable --
-    // See B-SA-CPP's main.cpp for why these calls matter for Analog/Binary/
-    // Multi-State Output (mostly a no-op there - the stack already defaults them
-    // commandable) but become load-bearing the moment this pattern is copied to
-    // an optionally-commandable type (an Analog/Binary/Multi-State VALUE).
+    // --- Make the three output objects commandable ---------------------------
+    // For an Analog/Binary/Multi-State Output these calls are mostly a no-op (the
+    // stack already makes them commandable), but they are required the moment
+    // this pattern is copied to an optionally-commandable type (an
+    // Analog/Binary/Multi-State VALUE).
     struct CommandableObject { uint16_t type; uint32_t instance; };
     const CommandableObject outputs[] = {
         { OBJECT_TYPE_ANALOG_OUTPUT,      ANALOG_OUTPUT_INSTANCE },
@@ -2002,7 +1975,9 @@ int main(int argc, char** argv) {
         }
     }
 
-    // --- F-COVM: make Analog Input 1 (Bronze) subscribable on TWO properties -
+    // --- COV (DS-COV-B, DS-COVM-B): Analog Input 1 (Bronze) on TWO properties
+    // https://bacnetstack.com/documentation/using-the-stack/cov-alarms-trends/
+    // https://bacnetstack.com/documentation/bibbs/ds-covm-b/
     // A plain SubscribeCOV on a standard object type (Analog Input included)
     // already works without this; SetPropertySubscribable is what lets a
     // SubscribeCOVPropertyMultiple request name Status_Flags too, so one
@@ -2023,7 +1998,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // --- F-ELEVATOR: Elevator Group 1 (Maroon), Lift 1 (Mauve), Escalator 1 (Mint)
+    // --- Elevator Group 1 (Maroon), Lift 1 (Mauve), Escalator 1 (Mint) ------
+    // https://bacnetstack.com/documentation/objects/
     // Maroon groups Mauve (a group of Lifts); supportLandingCallStatus=true turns
     // on the (read-only, in this device) LandingCalls property.
     //
@@ -2060,7 +2036,7 @@ int main(int argc, char** argv) {
     }
 
     // Optional Lift properties this example demonstrates (each exercises one of
-    // the four F-ELEVATOR list/sequence callbacks registered above), plus
+    // the four elevator list callbacks registered above), plus
     // Reliability, which the FAULT_LISTED fault algorithm below drives
     // (cl. 12.59.29: "If a fault algorithm is applied, then this property shall be
     // the pCurrentReliability parameter for the object's fault algorithm").
@@ -2084,7 +2060,8 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // --- AE-N-I-B / AE-ACK-B / AE-INFO-B: Notification Class 1 (Crimson) -----
+    // --- Alarms (AE-N-I-B, AE-ACK-B, AE-INFO-B): Notification Class 1 (Crimson)
+    // https://bacnetstack.com/documentation/using-the-stack/cov-alarms-trends/
     if (!BACnetStack_AddNotificationClassObject(
             g_deviceInstance, NOTIFICATION_CLASS_INSTANCE,
             NC_PRIORITY_TO_OFFNORMAL, NC_PRIORITY_TO_FAULT, NC_PRIORITY_TO_NORMAL,
@@ -2117,10 +2094,10 @@ int main(int argc, char** argv) {
         printf("Error: could not seed the Notification Class recipient (Crimson).\n");
         return 1;
     }
-    // Make Crimson's Recipient_List WRITABLE, as B-AAC does. The stack decodes and
+    // Make Crimson's Recipient_List WRITABLE. The stack decodes and
     // stores a written BACnetDestination list itself (a stack-held, constructed
     // property - no Set callback is needed); notifications then go to the
-    // written recipients. B-EC's profile does not require AE-CRL-B, but a
+    // written recipients. The B-EC profile does not require AE-CRL-B, but a
     // read-only list would have to stay at the cl. 12.21 default for ever, and
     // an installer usually wants alarms to reach a known workstation.
     if (!BACnetStack_SetPropertyWritable(g_deviceInstance, OBJECT_TYPE_NOTIFICATION_CLASS,
@@ -2205,12 +2182,15 @@ int main(int argc, char** argv) {
            g_deviceInstance, g_deviceName, VENDOR_IDENTIFIER);
 
     // --- Run the stack ------------------------------------------------------
+    // BACnetStack_Tick() processes incoming messages and timers. Call it
+    // continuously, and poll the keyboard for interactive commands.
+    // https://bacnetstack.com/documentation/using-the-stack/lifecycle/
     std::chrono::steady_clock::time_point lastCarTick = std::chrono::steady_clock::now();
     bool running = true;
     while (running) {
         BACnetStack_Tick();
 
-        // --- SIMULATION: the car moves, landing calls are served -------------
+        // --- The car simulation moves; landing calls are served (section 9) --
         const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
         const uint32_t elapsedMilliseconds = (uint32_t)std::chrono::duration_cast<std::chrono::milliseconds>(
             now - lastCarTick).count();
@@ -2221,7 +2201,7 @@ int main(int argc, char** argv) {
         }
         SimulationControl::Service(RunSimulationCommand);
 
-        // --- F-REINIT: deferred restart (DM-RD-B) ----------------------------
+        // --- Deferred restart (DM-RD-B, section 8) ---------------------------
         // ReinitializeDevice only ARMED the restart; RestartDue() fires once the
         // SimpleACK has had time to reach the wire (CASExampleHelper::RESTART_DELAY_MS).
         // This example has no hardware to reset, so COLDSTART honestly restores
@@ -2274,12 +2254,16 @@ int main(int argc, char** argv) {
                 printf("Analog Input 1 (Bronze) = %.1f C\n", g_analogInput1Value);
                 break;
             case CASExampleHelper::KeyCommand::DiscoverRemote: {
-                // NEW vs B-EM (DM-DDB-A): broadcast a demo Who-Is on demand.
+                // DM-DDB-A: broadcast a demo Who-Is on demand.
+                // https://bacnetstack.com/documentation/using-the-stack/acting-as-a-client/
                 uint8_t broadcastConn[6];
                 LocalBroadcastConnString(broadcastConn);
-                BACnetStack_SendWhoIs(broadcastConn, sizeof(broadcastConn), NETWORK_PORT_INSTANCE,
-                                      true /*broadcast*/, 0, NULL, 0);
-                printf("DM-DDB-A: sent a Who-Is to discover other devices on the subnet.\n");
+                if (BACnetStack_SendWhoIs(broadcastConn, sizeof(broadcastConn), NETWORK_PORT_INSTANCE,
+                                          true /*broadcast*/, 0, NULL, 0)) {
+                    printf("DM-DDB-A: sent a Who-Is to discover other devices on the subnet.\n");
+                } else {
+                    printf("Error: could not send the demo Who-Is.\n");
+                }
                 break;
             }
             case CASExampleHelper::KeyCommand::DemoAdvance:

@@ -4,7 +4,7 @@
 
 The setup, all on one host:
 
-    Peer: a landing-call panel / operator workstation (127.0.0.1, ephemeral UDP port)
+    Client: a landing-call panel / operator workstation (127.0.0.1, ephemeral UDP port)
         |  BACnet/IP: WriteProperty Landing_Call_Control, ReadProperty(Multiple),
         |  SubscribeCOVPropertyMultiple, AcknowledgeAlarm, GetEventInformation;
         |  event notifications back to it
@@ -13,10 +13,10 @@ The setup, all on one host:
         |  test-only control channel, 127.0.0.1 UDP --port + 1 (BEC_SIMULATION_CONTROL_PORT)
     the test, playing the physical world: the car's alarm button, its doorway, its speed
 
-The Peer plays whatever sends landing calls on a real site - a destination-dispatch kiosk, a
+The client plays whatever sends landing calls on a real site - a destination-dispatch kiosk, a
 BMS, a security system calling a car to a floor. Everything it does is BACnet; the landing
 calls go to Landing_Call_Control (cl. 12.58.10). The control channel never touches BACnet
-(README "What is Simulation").
+(README "What is simulated").
 """
 import argparse
 import sys
@@ -70,7 +70,6 @@ ERROR_CODE_UNKNOWN_OBJECT = 31
 
 # The car's speed for the tests, milliseconds: per floor, per door move, doors held open.
 # main.cpp's defaults (2000 / 1000 / 2000) are a demo for a person watching; a test sets these.
-# (The simulated car is the same file as B-EM's: simulation/ElevatorCar.cpp.)
 TRAVEL_MS, DOOR_MS, DWELL_MS = 500, 250, 600
 
 

@@ -6,10 +6,10 @@ it. They are written against the series' shared harness in
 specific to this device is here. Python 3 standard library only - nothing to
 `pip install`.
 
-They prove the B-EC Profile Function - ANSI/ASHRAE 135-2024 L.13.2: "A B-EC
+They prove what a B-EC is for - ANSI/ASHRAE 135-2024 L.13.2: "A B-EC
 device performs elevator control. It supports limited modification of its
 elevator objects by another device" - against a Python-simulated landing-call
-panel, plus its Failure Modes. Each check has been shown to fail with its
+panel, plus the ways it fails. Each check has been shown to fail with its
 feature removed (see [Mutation results](#mutation-results)).
 
 ## Running
@@ -23,14 +23,14 @@ python3 tests/run_wire_tests.py --exe build/BACnetExampleBEC
 On Windows, `--exe build\Release\BACnetExampleBEC.exe` (or the
 `build\static` tree). It ends with `ALL WIRE TESTS PASSED` (exit 0) or the
 scripts that failed, in about a minute and a half. `--port` (default 47833) is
-the UDP port the test starts the device on; `--port + 1` is the Simulation's
+the UDP port the test starts the device on; `--port + 1` is the simulation's
 control channel. CI (`.github/workflows/release.yml`) runs it on Linux after the
 smoke test.
 
 ## The setup
 
 ```
-landing-call panel / operator workstation (127.0.0.1)   - the Peers: landing calls,
+landing-call panel / operator workstation (127.0.0.1)   - the clients: landing calls,
     |  BACnet/IP, unicast                                   reads, COV, acks; Crimson's
 BACnetExampleBEC  UDP --port                            confirmed recipient
     ^                                                   - Device 389013, Maroon + Mauve
@@ -38,18 +38,18 @@ BACnetExampleBEC  UDP --port                            confirmed recipient
 the test, playing the physical world                    (BEC_SIMULATION_CONTROL_PORT)
 ```
 
-The Peers are Python BACnet clients (`wiretest.Client`, `wiretest.Workstation`),
+The clients are Python BACnet clients (`wiretest.Client`, `wiretest.Workstation`),
 never another example's binary. Landing calls are always BACnet: a
 WriteProperty of Maroon's `Landing_Call_Control` with a raw-encoded
 BACnetLandingCallStatus built by `wiretest.services.landing_call_status()`
 (wiretest 0.7.0). The control channel only presses the car's
 alarm button, blocks its doorway and speeds it up (500 ms per floor, 250 ms per
-door move, 600 ms dwell). Retries and the COV-based ordered checks work as in
-B-EM-CPP (`ec_setup.client()` / `ec_setup.workstation()`, wiretest's
-`retries=2, timeout=0.5`: a visible `[RETRY]` after 0.5 s - Windows loopback
-on a loaded machine was measured losing about one datagram in 700).
+door move, 600 ms dwell). Requests are retried (`ec_setup.client()` /
+`ec_setup.workstation()`, wiretest's `retries=2, timeout=0.5`: a visible
+`[RETRY]` after 0.5 s - Windows loopback on a loaded machine was measured
+losing about one datagram in 700).
 
-## `landing_call_test.py` - the Profile Function
+## `landing_call_test.py` - what a B-EC is for
 
 1. **Control**: car at floor 1, `STOPPED`, door `CLOSED`; `Landing_Calls`
    empty; `Landing_Call_Control` reads floor 0 / `NONE`; with no call the car
@@ -66,10 +66,12 @@ on a loaded machine was measured losing about one datagram in 700).
    call clears there; **`Registered_Car_Call` lists 8**; the car carries on to
    8 and the car call clears. COV: 5, 4, 3, 4, 5, 6, 7, 8.
 
-## `landing_call_failure_test.py` - Failure Modes
+## `landing_call_failure_test.py` - when it fails
 
-A. **Unserved floors**: calls for floor 9, floor 0 and a destination of 9 are
-   **refused with an Error**; `Landing_Calls` stays empty;
+A. **Calls the group cannot serve**: calls for floor 9 and floor 0, a
+   destination of 9, a destination equal to the call's own floor (4 -> 4) and a
+   direction that is not a call button (`STOPPED`) are **refused with an
+   Error**, and the console names the reason for each; `Landing_Calls` stays empty;
    `Landing_Call_Control` keeps the last accepted call; the car does not move.
    (The stack answers Error PROPERTY / WRITE_ACCESS_DENIED: the landing-call
    callback has no errorCode parameter to choose another - TODO.md.)
@@ -83,9 +85,9 @@ B. **A faulted car**: at floor 3 the doorway is blocked: `Fault_Signals` =
 
 ## `passenger_alarm_test.py` - alarm and acknowledgement
 
-As B-EM-CPP's: CHANGE_OF_STATE alarm (NORMAL -> OFFNORMAL, priority 100, ack
+A CHANGE_OF_STATE alarm (NORMAL -> OFFNORMAL, priority 100, ack
 required), GetEventInformation, AcknowledgeAlarm with `Acked_Transitions` and an
-**ACK_NOTIFICATION** to the recipients, the return to normal; **Failure Modes**:
+**ACK_NOTIFICATION** to the recipients, the return to normal; **When it fails**:
 AcknowledgeAlarm for the Escalator refused, WriteProperty to `Car_Position`,
 `Passenger_Alarm` and `Out_Of_Service` refused (the controller is told where to
 go, not where the car is). It also checks that Crimson's seeded `Recipient_List`
@@ -99,14 +101,14 @@ seeded default entry only. The workstation writes the default entry plus itself
 (127.0.0.1, Process Identifier 2, confirmed): SimpleACK, and it reads back exactly
 as written. The passenger alarm then reaches the workstation (to-offnormal and
 to-normal ConfirmedEventNotifications), and the default entry's local broadcast
-is still sent. **Failure Mode**: a write that is not a list of BACnetDestination
+is still sent. **When it fails**: a write that is not a list of BACnetDestination
 is refused and the list is unchanged. Before the list was writable, the write was
 refused and the alarm never reached the workstation.
 
 ## `outputs_test.py` - the commandable outputs
 
 Chartreuse 55.0 at priority 8, then relinquished back to 20.0; Fuchsia priority
-5 beats 10; **Failure Mode**: Indigo state 9 (of 3) refused with Error
+5 beats 10; **When it fails**: Indigo state 9 (of 3) refused with Error
 VALUE_OUT_OF_RANGE, Present_Value unchanged.
 
 ## `discovery_test.py` - every listed property reads as a value
@@ -179,8 +181,8 @@ Windows STATIC, stack `6.x` @ `64b2cfac5`, 2026-10-16.
 | E13 Fault_Signals always empty | `landing_call_failure_test.py` | CAUGHT (17/20) | Doorway blocked: Fault_Signals = { DOOR_CLOSING_FAULT }, Reliability FAULTS_LISTED, Event_State FAULT |
 | E14 passenger alarm not reported | `passenger_alarm_test.py` | CAUGHT (8/14) | Alarm pressed: Passenger_Alarm TRUE, Event_State OFFNORMAL, IN_ALARM set |
 | E15 AcknowledgeAlarm refused | `passenger_alarm_test.py` | CAUGHT (12/15) | AcknowledgeAlarm for Lift 1's to-offnormal is accepted |
-| E16 the app's MSO range check removed | `outputs_test.py` | SURVIVED (8/8) | none - the stack refuses a state above Number_Of_States itself, so the app's check (copied from B-SA's F-OUTPUTS) is redundant; E16b shows the test gates the range |
+| E16 the app's MSO range check removed | `outputs_test.py` | SURVIVED (8/8) | none - the stack refuses a state above Number_Of_States itself, so the app's check is redundant; E16b shows the test gates the range |
 | E11 door interlock removed (a faulted car leaves without closing its door) | `landing_call_failure_test.py` | CAUGHT (19/20) | Faulted: after 4 floor-travel times the car is still at floor 3, STOPPED |
 | E16b Indigo reports 10 states (the stack's own range check widens) | `outputs_test.py` | CAUGHT (6/8) | Indigo = 9 (it has 3 states) is refused with Error VALUE_OUT_OF_RANGE |
 
-E11 first targeted a `!Faulted()` departure guard in the car; that guard was dead code (deleted - the door interlock holds a faulted car, as found in B-EM-CPP) so the run reported a missing anchor, and E11 was re-run against the interlock itself.
+E11 first targeted a `!Faulted()` departure guard in the car; that guard was dead code (deleted - the door interlock holds a faulted car) so the run reported a missing anchor, and E11 was re-run against the interlock itself.

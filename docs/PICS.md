@@ -25,10 +25,10 @@ see [README.md](../README.md).
 
 **Product Description:** a BACnet/IP elevator controller built on the CAS
 BACnet Stack. It reports what an elevator installation (an Elevator Group, a
-Lift and an Escalator) is doing - the same object family as the B-EM (Elevator
-Monitor) example - and, unlike a B-EM, also **accepts commands**: WriteProperty
+Lift and an Escalator) is doing - like a B-EM (Elevator
+Monitor) - and, unlike a B-EM, also **accepts commands**: WriteProperty
 to three commandable outputs and to the Elevator Group's landing-call control -
-a landing call is served by a simulated lift car (README "What is Simulation"),
+a landing call is served by a simulated lift car (README "What is simulated"),
 which travels to the floor and opens its door - TimeSynchronization, and
 ReinitializeDevice. It generates intrinsic event notifications - CHANGE_OF_STATE
 on the Lift's `Passenger_Alarm`, FAULT_LISTED on its `Fault_Signals` - answers
@@ -119,8 +119,7 @@ Segmentation is **supported in both directions**
 properties are required if, and shall be present only if, segmentation of any
 kind is supported" - they are not rows in section 11 because its generator
 lists only unconditionally required properties. `Max_APDU_Length_Accepted` is
-1476 octets, the BACnet/IP maximum. (At the earlier pin `abd4cee1`, this
-example answered `no-segmentation`.)
+1476 octets, the BACnet/IP maximum.
 
 ## 6. Standard object types supported
 
@@ -212,7 +211,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Database_Revision | Unsigned | stack | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Analog Input 1 "Bronze" - REAL, degrees Celsius; starts at 21.5. F-COVM: Present_Value AND Status_Flags are both marked subscribable (SetPropertySubscribable), so a SubscribeCOVPropertyMultiple naming both fires one multi-property notification when the up/down keys nudge this value. COV_Increment 1.0 (required: the object supports COV reporting, cl. 12.2 footnote 2)
+### Analog Input 1 "Bronze" - REAL, degrees Celsius; starts at 21.5. Present_Value AND Status_Flags are both marked subscribable (SetPropertySubscribable), so a SubscribeCOVPropertyMultiple naming both fires one multi-property notification when the up/down keys nudge this value. COV_Increment 1.0 (required: the object supports COV reporting, cl. 12.2 footnote 2)
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -256,7 +255,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | State_Text *(optional, enabled)* | BACnetARRAY[N] of CharacterString | app | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Analog Output 1 "Chartreuse" - F-OUTPUTS (NEW vs B-EM; canonical pattern from B-SA-CPP). REAL setpoint, 16-slot Priority_Array + Relinquish_Default (20.0); commandable. Present_Value itself is resolved by the stack from the Priority_Array - this application's Get callback answers the individual array-index reads (and Relinquish_Default) rather than Present_Value directly, exactly as B-SA's canonical pattern documents
+### Analog Output 1 "Chartreuse" - REAL setpoint, 16-slot Priority_Array + Relinquish_Default (20.0); commandable. Present_Value itself is resolved by the stack from the Priority_Array - this application's Get callback answers the individual array-index reads (and Relinquish_Default) rather than Present_Value directly
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -273,7 +272,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 | Current_Command_Priority | BACnetOptionalUnsigned | stack | no |
 
-### Binary Output 1 "Fuchsia" - F-OUTPUTS (NEW vs B-EM). Active/inactive, commandable; Relinquish_Default inactive (0). Out-of-range writes (anything but 0/1) are rejected with value-out-of-range
+### Binary Output 1 "Fuchsia" - Active/inactive, commandable; Relinquish_Default inactive (0). Out-of-range writes (anything but 0/1) are rejected with value-out-of-range
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -290,7 +289,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 | Current_Command_Priority | BACnetOptionalUnsigned | stack | no |
 
-### Multi-state Output 1 "Indigo" - F-OUTPUTS (NEW vs B-EM). State 1..3, commandable; Relinquish_Default state 1. Out-of-range writes (state 0 or >3) are rejected with value-out-of-range. Verified by wire test: WriteProperty of state 9 rejected with value-out-of-range
+### Multi-state Output 1 "Indigo" - State 1..3, commandable; Relinquish_Default state 1. Out-of-range writes (state 0 or >3) are rejected with value-out-of-range. Verified by wire test: WriteProperty of state 9 rejected with value-out-of-range
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -322,7 +321,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Changes_Pending | Boolean | app | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Elevator Group 1 "Maroon" - F-ELEVATOR (canonical, from B-EM). Machine_Room_ID, Group_ID and Group_Members are NOT stack DEFAULTS - they are genuinely stored and served by BACnetStack_AddElevatorGroupObject (Group_Members is also maintained by BACnetStack_AddLiftOrEscalatorObject as Lift 1/Mauve is added to this group). They are marked accepted only because the stack's generic per-type property profile does not know about this object-specific host-configuration API and so cannot credit them as stack-served. isGroupOfLifts=true and supportLandingCallStatus=true: Group_Mode and LandingCalls are therefore also enabled (see the Lift's note for how the four F-ELEVATOR list/sequence callbacks are exercised) but the stack's generic Elevator Group property profile does not mark either 'required', so neither generates a checked row here - Group_Mode is served by GetPropertyEnumerated (normal) and LandingCalls by GetListElevatorGroupLandingCallStatus (the group's active landing calls, one element per call; an empty list returns false on the first call) regardless. NEW vs B-EM: Landing_Call_Control is writable - BACnetStack_RegisterCallbackSetElevatorGroupLandingCallControl is registered (B-EM deliberately leaves it unregistered) - and a landing call written to it is SERVED: the simulated car travels to the floor, opens its door, and the call leaves Landing_Calls (a destination call then becomes a car call). A call for a floor outside 1-8 is refused (the stack answers Error PROPERTY / WRITE_ACCESS_DENIED: the callback has no errorCode parameter). The last accepted call reads back; before any it reads floor 0, direction none. Proven by tests/landing_call_test.py and landing_call_failure_test.py
+### Elevator Group 1 "Maroon" - Machine_Room_ID, Group_ID and Group_Members are NOT stack DEFAULTS - they are genuinely stored and served by BACnetStack_AddElevatorGroupObject (Group_Members is also maintained by BACnetStack_AddLiftOrEscalatorObject as Lift 1/Mauve is added to this group). isGroupOfLifts=true and supportLandingCallStatus=true: Group_Mode and LandingCalls are therefore also enabled (see the Lift's note for how the four elevator list callbacks are exercised) but the stack's generic Elevator Group property profile does not mark either 'required', so neither generates a checked row here - Group_Mode is served by GetPropertyEnumerated (normal) and LandingCalls by GetListElevatorGroupLandingCallStatus (the group's active landing calls, one element per call; an empty list returns false on the first call) regardless. Landing_Call_Control is writable - BACnetStack_RegisterCallbackSetElevatorGroupLandingCallControl is registered - and a landing call written to it is SERVED: the simulated car travels to the floor, opens its door, and the call leaves Landing_Calls (a destination call then becomes a car call). A call the group cannot serve (a floor or destination outside 1-8, a destination equal to the call's own floor, or a direction that is not a call button) is refused (the stack answers Error PROPERTY / WRITE_ACCESS_DENIED: the callback has no errorCode parameter). The last accepted call reads back; before any it reads floor 0, direction none. Proven by tests/landing_call_test.py and landing_call_failure_test.py
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -335,7 +334,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Landing_Call_Control *(optional, enabled)* | BACnetLandingCallStatus | app | yes |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Lift 1 "Mauve" - F-ELEVATOR (from B-EM). The Lift presents the car SIMULATION (simulation/ElevatorCar.cpp, the same file as B-EM's; README 'What is Simulation'): Car_Position and Car_Moving_Direction via GetPropertyUnsignedInteger/GetPropertyEnumerated, Car_Door_Status (one door, index 1) via GetPropertyEnumerated with useArrayIndex - SAFETY_LOCKED while the car moves, OPENING/OPENED/CLOSING/CLOSED at a stop - Passenger_Alarm and Out_Of_Service via GetPropertyBool, and Fault_Signals (DOOR_CLOSING_FAULT when a door fails to close) via GetListOfEnumerations. Every change goes to the stack with BACnetStack_UpdateValue. The stack's Lift property profile lists those six required properties (with no default: the application must serve them), so the table below shows them; this example serves them because clause 12.59 requires them. Status_Flags, Elevator_Group, Group_ID and Installation_ID ARE in the generic table (stack-computed/stack-stored) and are accepted for the same reason as Maroon's. Event reporting, both algorithms clause 12.59 names: CHANGE_OF_STATE on Passenger_Alarm (pAlarmValues TRUE; the 's' key or the test-only control channel presses the button) and FAULT_LISTED on Fault_Signals, both to Notification Class 1 (Crimson). Reliability is enabled for the fault algorithm and computed by the stack from it; the app does not serve it. Car_Position, Car_Moving_Direction and Car_Door_Status are SetPropertySubscribable (DS-COVM-B on the car). Optional Assigned_Landing_Calls (the group's active landing calls - Mauve is its only car - and none while the car is faulted), Registered_Car_Call (the car's pending stops that are not landing calls: a destination call's destination) and Landing_Door_Status (floors 1-8: the car's floor follows the car door, the others SAFETY_LOCKED) are enabled and served by the F-ELEVATOR sequence callbacks
+### Lift 1 "Mauve" - The Lift presents the simulated car (simulation/ElevatorCar.cpp; README 'What is simulated'): Car_Position and Car_Moving_Direction via GetPropertyUnsignedInteger/GetPropertyEnumerated, Car_Door_Status (one door, index 1) via GetPropertyEnumerated with useArrayIndex - SAFETY_LOCKED while the car moves, OPENING/OPENED/CLOSING/CLOSED at a stop - Passenger_Alarm and Out_Of_Service via GetPropertyBool, and Fault_Signals (DOOR_CLOSING_FAULT when a door fails to close) via GetListOfEnumerations. Every change goes to the stack with BACnetStack_UpdateValue. The stack's Lift property profile lists those six required properties (with no default: the application must serve them), so the table below shows them; this example serves them because clause 12.59 requires them. Status_Flags, Elevator_Group, Group_ID and Installation_ID are stack-computed or stack-stored. Event reporting, both algorithms clause 12.59 names: CHANGE_OF_STATE on Passenger_Alarm (pAlarmValues TRUE; the 's' key or the test-only control channel presses the button) and FAULT_LISTED on Fault_Signals, both to Notification Class 1 (Crimson). Reliability is enabled for the fault algorithm and computed by the stack from it; the app does not serve it. Car_Position, Car_Moving_Direction and Car_Door_Status are SetPropertySubscribable (DS-COVM-B on the car). Optional Assigned_Landing_Calls (the group's active landing calls - Mauve is its only car - and none while the car is faulted), Registered_Car_Call (the car's pending stops that are not landing calls: a destination call's destination) and Landing_Door_Status (floors 1-8: the car's floor follows the car door, the others SAFETY_LOCKED) are enabled and served by the elevator list callbacks
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -355,7 +354,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Fault_Signals | BACnetLIST of BACnetLiftFault | app | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Escalator 1 "Mint" - F-ELEVATOR. Not a member of Maroon (a group of Lifts, isGroupOfLifts=true) - added with the spec's 'no reference' sentinel (4194303) for Elevator_Group, as clause 12.60.6 allows. Required Operation_Direction (no stack default), Passenger_Alarm and Out_Of_Service are served by the app; the optional Power_Mode and Escalator_Mode are enabled and served too, for a fuller demonstration. Status_Flags/Elevator_Group/Group_ID/Installation_ID are stack-stored, same reasoning as Mauve's
+### Escalator 1 "Mint" - Not a member of Maroon (a group of Lifts, isGroupOfLifts=true) - added with the spec's 'no reference' sentinel (4194303) for Elevator_Group, as clause 12.60.6 allows. Required Operation_Direction (no stack default), Passenger_Alarm and Out_Of_Service are served by the app; the optional Power_Mode and Escalator_Mode are enabled and served too, for a fuller demonstration. Status_Flags/Elevator_Group/Group_ID/Installation_ID are stack-stored
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -373,7 +372,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Passenger_Alarm | Boolean | app | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Positive Integer Value 1 "Turquoise" - not one of the profile's named objects - added explicitly by this application, BEFORE Elevator Group 1 (Maroon), as the object Maroon's Machine_Room_ID references. BACnetStack_AddElevatorGroupObject's own doc comment reads as though the stack creates this object automatically if missing; verified against the running stack, it does not - AddElevatorGroupObject fails outright ('Create the Positive Integer Value object before adding the Elevator Group object') unless the application adds it first. Colour 'Turquoise' per docs/colour-table.md's global positive_integer_value mapping; Present_Value (required, no stack default) is served as an arbitrary plausible room id. Units defaults to no-units (accepted) since a machine-room identifier has none; Out_Of_Service is optional and left at the generic default
+### Positive Integer Value 1 "Turquoise" - not one of the profile's named objects - added explicitly by this application, BEFORE Elevator Group 1 (Maroon), as the object Maroon's Machine_Room_ID references. BACnetStack_AddElevatorGroupObject's own doc comment reads as though the stack creates this object automatically if missing; verified against the running stack, it does not - AddElevatorGroupObject fails outright ('Create the Positive Integer Value object before adding the Elevator Group object') unless the application adds it first. Present_Value (required, no stack default) is served as an arbitrary plausible room id. Units defaults to no-units (accepted) since a machine-room identifier has none; Out_Of_Service is optional and left at the generic default
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -385,7 +384,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Units | BACnetEngineeringUnits | stack default, accepted (`BACnetEngineeringUnits::noUnits`) | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Notification Class 1 "Crimson" - AE-N-I-B / AE-ACK-B / AE-INFO-B. Priority, Ack_Required and Recipient_List are NOT stack DEFAULTS - they are genuinely populated by BACnetStack_AddNotificationClassObject (Priority, Ack_Required) and BACnetStack_AddRecipientToNotificationClass (Recipient_List) at start-up; marked accepted only because the stack's generic per-type property profile does not know about this object-specific host-configuration API. Recipient_List is WRITABLE (as on B-AAC; AE-CRL-B is still not claimed): a written list lasts until restart. Its seeded default is the entry cl. 12.21 requires of a read-only list: local broadcast (network 0, empty MAC), all days, 00:00:00.00-23:59:59.99, Process Identifier 0, unconfirmed, all transitions
+### Notification Class 1 "Crimson" - AE-N-I-B / AE-ACK-B / AE-INFO-B. Priority, Ack_Required and Recipient_List are NOT stack DEFAULTS - they are genuinely populated by BACnetStack_AddNotificationClassObject (Priority, Ack_Required) and BACnetStack_AddRecipientToNotificationClass (Recipient_List) at start-up. Recipient_List is WRITABLE (AE-CRL-B is still not claimed): a written list lasts until restart. Its seeded default is the entry cl. 12.21 requires of a read-only list: local broadcast (network 0, empty MAC), all days, 00:00:00.00-23:59:59.99, Process Identifier 0, unconfirmed, all transitions
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|

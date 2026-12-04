@@ -12,9 +12,9 @@ its elevator objects by another device" - here, landing calls; the car's own sta
 properties stay read-only. L.13.2 Alarm and Event Management includes "Notifying other
 recipients that the acknowledgment has been received".
 
-The Peer is an operator workstation (wiretest.Workstation), Crimson's confirmed recipient
+The client is an operator workstation (wiretest.Workstation), Crimson's confirmed recipient
 (test-only, BEC_TEST_EVENT_RECIPIENT_PORT). The test presses the car's alarm button through
-the Simulation's control channel.
+the simulation's control channel.
 
   1. Control: Passenger_Alarm FALSE, Event_State NORMAL, nothing in GetEventInformation.
   1b. Crimson's seeded Recipient_List default is the entry 135-2024 cl. 12.21 prescribes for a
@@ -29,7 +29,7 @@ the Simulation's control channel.
   4. The operator acknowledges (AE-ACK-B): SimpleACK, Acked_Transitions to-offnormal TRUE,
      and an ACK_NOTIFICATION for that transition reaches the recipients.
   5. The button is released: Event_State NORMAL and a to-normal notification arrives.
-  6. Failure Modes: an AcknowledgeAlarm for the Escalator (which has no alarm) is refused,
+  6. When it fails: an AcknowledgeAlarm for the Escalator (which has no alarm) is refused,
      and so is a WriteProperty to the car's status - Car_Position, Passenger_Alarm,
      Out_Of_Service: a controller is told where to go (Landing_Call_Control), not where it is.
      Car_Position is unchanged afterwards.
@@ -149,7 +149,7 @@ def main():
                notification.describe() if notification else
                f"got {[received.describe() for received in workstation.notifications_since(mark)]}")
 
-        # --- 6. Failure Modes ------------------------------------------------------------------------
+        # --- 6. When it fails ------------------------------------------------------------------------
         if notification is not None:
             answer = setup.acknowledge(workstation, args, ESCALATOR, alarm.EVENT_STATE_NORMAL, notification.time_stamp)
             record("AcknowledgeAlarm for Escalator 1 (no alarm there) is refused", refused(answer), answer.describe())

@@ -88,15 +88,22 @@ commands a write - use a BACnet client).
   Function: it is kept in `g_landingCalls` (Maroon's `Landing_Calls`, and the
   car's `Assigned_Landing_Calls` unless the car is faulted), the simulated car
   is sent to the floor, and `RunLandingCalls()` clears it the moment the car
-  stops there. A floor outside 1-8 is refused. The last accepted call is
+  stops there. A call the group cannot serve is refused, and the console line
+  names the reason (floor, destination, or direction) - each refusal is its own
+  branch with its own message; keep it that way. The last accepted call is
   `g_queuedLandingCall`, read back through
   `GetListElevatorGroupLandingCallStatus`, which branches on
   `propertyIdentifier` (`Landing_Call_Control` vs `Landing_Calls`).
-- The lift car is **Simulation** (`simulation/`, the same files as B-EM's -
+- The lift car is a simulation (`simulation/`, the same files as B-EM's -
   keep them identical; change both). The Wire Tests drive it through the
   test-only control channel (`BEC_SIMULATION_CONTROL_PORT`) and add a confirmed
   event recipient with `BEC_TEST_EVENT_RECIPIENT_PORT` - README "What is
-  Simulation". Keep that label if you touch them.
+  simulated".
+- Customer-facing files (`main.cpp`, README, TUTORIAL, PICS, `docs/objects.json`,
+  TODO, `tests/`) use plain words: no feature tags (F-OUTPUTS, F-ELEVATOR, ...),
+  no "NEW vs B-EM" or "copied verbatim" notes, no history, no private stack
+  issue links. Copy sources go in "Where the code came from" below.
+  `main.cpp`'s sections are numbered 1..10 in file order.
 - F-TIMESYNC is the canonical pattern from `BACnetProfileExample-B-LD-CPP`,
   copied verbatim - `SyncedDateTime`, `InitSyncedDateTimeFromHost`,
   `SetSystemTime`, `GetPropertyDate`/`GetPropertyTime`. Only
@@ -161,8 +168,8 @@ after any change. Beyond them, verification is behavioural:
 5. **F-ELEVATOR**: ReadProperty every Elevator Group / Lift / Escalator
    property (unchanged checklist from B-EM); WriteProperty a landing call to
    `Landing_Call_Control` and confirm it reads back (before any write it reads
-   floor 0, direction none; a raw-encoded write `09 07 19 03` round-tripped on
-   2026-10-15, by hand - it is not yet a Wire Test).
+   floor 0, direction none; `tests/landing_call_test.py` and
+   `tests/landing_call_failure_test.py` cover the write).
 6. **DS-COVM-B / DS-COV-B**: unchanged from B-EM.
 7. **Alarming**: unchanged from B-EM.
 8. **DM-TS-B**: TimeSynchronization to an arbitrary date/time; confirm
@@ -176,9 +183,22 @@ after any change. Beyond them, verification is behavioural:
     (`python tools/gen-objects-properties.py BACnetProfileExample-B-EC-CPP` from
     the series root) and confirm no row comes out flagged with ⚠.
 
-Verification is manual (no in-repo test suite ships). During development
-`bacpypes3` was used against a running instance on a clear `--port` (mind the
-SO_REUSEADDR gotcha - kill stale instances first).
+A hand check with `bacpypes3` against a running instance needs a clear
+`--port` (mind the SO_REUSEADDR gotcha - kill stale instances first).
+
+## Where the code came from
+
+Copy-source bookkeeping, kept here rather than in the customer-facing files
+(`main.cpp`, README, TUTORIAL, PICS): `main.cpp` was seeded from B-EM-CPP (the
+read-only Elevator Monitor) and adds commands. The commandable outputs (the
+`Commandable` struct and the Set callbacks) are B-SA-CPP's pattern; the
+elevator objects, their list callbacks, COV on two properties, the intrinsic
+alarming and DeviceCommunicationControl are B-EM-CPP's, with the landing-call
+write added here; the device clock and TimeSynchronization are B-LD-CPP's;
+ReinitializeDevice with the deferred restart is the B-AAC/B-ASC/B-LSC pattern;
+the writable Recipient_List follows B-AAC-CPP. `simulation/` is shared with
+B-EM-CPP. B-AEC-CPP was later seeded from this repository. The `d` key was
+first claimed by B-LS-CPP.
 
 ## Releasing
 
