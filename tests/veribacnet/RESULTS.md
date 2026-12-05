@@ -104,7 +104,6 @@ Four more B-EC requirements have no runnable VeriBACnet test yet: 7.3.1.11.3 and
 tests. All tracked.
 
 DeviceCommunicationControl and ReinitializeDevice were tested without a
-password: the example has no password option and ships with none set
-(`DCC_PASSWORD` in `main.cpp` is empty).
+password: the example was started without `--dcc-password`, so none is required.
 
 No public issue has been opened for any of these.

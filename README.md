@@ -24,7 +24,7 @@ accepts **TimeSynchronization**, and accepts **ReinitializeDevice**.
 
 > **Versions:** this document describes **example v1.3.1**, built and verified
 > against **CAS BACnet Stack 6.0.23** (`6.x` @ `1e7dffe2b`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.6.1**.
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.7.0**.
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
@@ -190,8 +190,8 @@ synchronizes local time only).
 | GetEventInformation | Answers with the Lift's current event state (AE-INFO-B). |
 | Who-Is / I-Am | Answers Who-Is with I-Am, and broadcasts an I-Am on start-up; also **initiates** a Who-Is on demand (press `d`) (DM-DDB-A/B). |
 | Who-Has / I-Have | Answers Who-Has with I-Have (DM-DOB-B). |
-| DeviceCommunicationControl | Accepts an optional password-protected enable/disable-initiation request (DM-DCC-B). |
-| TimeSynchronization | Updates `Local_Date`/`Local_Time` from the request (DM-TS-B). |
+| DeviceCommunicationControl | Accepts an enable/disable-initiation request, checking the password set with `--dcc-password` (DM-DCC-B). |
+| TimeSynchronization | Sets the device clock that `Local_Date`/`Local_Time` read (DM-TS-B). |
 | ReinitializeDevice | Accepts COLDSTART/WARMSTART, deferred until the SimpleACK reaches the wire (DM-RD-B). |
 
 ### Object types
@@ -314,7 +314,7 @@ Expected output:
 ```
 BACnet B-EC (Elevator Controller) Example - C++ v1.3.1
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.6.1
+Common helper (common/) version: 3.7.0
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1)
 FYI: Device 389013 ("Chipkin Example B-EC") ready. Vendor ID 389. Accepts WriteProperty to Chartreuse/Fuchsia/Indigo and Landing_Call_Control on Maroon. Press 'd' to broadcast a demo Who-Is (DM-DDB-A), or 'h' for help.
@@ -343,6 +343,7 @@ firewall. To use a different port, pass `--port` (see below).
 | `--port <n>` | `47808` | UDP port to listen on (BACnet/IP). |
 | `--deviceID <n>` | `389013` | The device's BACnet instance number (BACnet requires this to be configurable). |
 | `--deviceName <text>` | `Chipkin Example B-EC` | The Device object's `Object_Name`, 1..255 bytes, no control characters. It must be unique across the BACnet internetwork, so give every unit its own (BACnet requires it to be configurable, like the instance). An invalid value prints a warning and keeps the default. |
+| `--dcc-password <string>` | none | Require this password on DeviceCommunicationControl and ReinitializeDevice. Prints a `FYI: ... require a password` line at start-up (never the password). |
 | `--xml` | off | Print every received and sent BACnet message as an indented XML block instead of a one-line summary (very verbose; for protocol debugging). |
 | `--help`, `-h` | - | Show usage and exit. |
 | `--version` | - | Print the example, stack, and `common/` helper versions, then exit. |
@@ -418,6 +419,7 @@ raw-encoded BACnetLandingCallStatus values
 |---|---|
 | `discovery_test.py` | Every object and every property it lists reads as a value. |
 | `configuration_test.py` | `--deviceID`, `--deviceName`, `--help` and `--xml`. |
+| `dcc_test.py` | DeviceCommunicationControl and ReinitializeDevice with `--dcc-password`: a wrong or missing password is refused with PASSWORD_FAILURE, the right one accepted; disable-initiation keeps the device answering, enable restores it; with no `--dcc-password`, no password is required. |
 | `landing_call_test.py` | **What a B-EC is for.** A landing call (direction, then destination) is served - the car travels, opens, the call clears. |
 | `landing_call_failure_test.py` | **When it fails:** a call the group cannot serve is refused, and the console says why; a faulted car (`DOOR_CLOSING_FAULT`, FAULT_LISTED) holds its calls unassigned, then serves them. |
 | `passenger_alarm_test.py` | The passenger alarm reported, listed, acknowledged (with ACK_NOTIFICATION); the car's status refuses writes. |

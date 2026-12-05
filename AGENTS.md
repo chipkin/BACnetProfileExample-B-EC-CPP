@@ -61,8 +61,8 @@ commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBEC [--port 47808] [--deviceID 389013] [--deviceName "Chipkin Example B-EC"]   # Linux/macOS
-.\build\Release\BACnetExampleBEC.exe [--port 47808] [--deviceID 389013] [--deviceName "Chipkin Example B-EC"]   # Windows
+./build/BACnetExampleBEC [--port 47808] [--deviceID 389013] [--deviceName "Chipkin Example B-EC"] [--dcc-password <string>] [--xml]   # Linux/macOS
+.\build\Release\BACnetExampleBEC.exe [--port 47808] [--deviceID 389013] [--deviceName "Chipkin Example B-EC"] [--dcc-password <string>] [--xml]   # Windows
 ```
 
 Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input
@@ -104,13 +104,15 @@ commands a write - use a BACnet client).
   no "NEW vs B-EM" or "copied verbatim" notes, no history, no private stack
   issue links. Copy sources go in "Where the code came from" below.
   `main.cpp`'s sections are numbered 1..10 in file order.
-- F-TIMESYNC is the canonical pattern from `BACnetProfileExample-B-LD-CPP`,
-  copied verbatim - `SyncedDateTime`, `InitSyncedDateTimeFromHost`,
-  `SetSystemTime`, `GetPropertyDate`/`GetPropertyTime`. Only
+- F-TIMESYNC is the series' device clock, B-AAC-CPP's clock offset -
+  `g_clockOffsetSeconds`, `GetDeviceLocalTm`, `SetSystemTime`,
+  `GetPropertyDate`/`GetPropertyTime`: Local_Date / Local_Time read the host
+  clock plus the offset the last TimeSynchronization set; COLDSTART clears it. Only
   `SERVICE_TIME_SYNCHRONIZATION` is enabled, not the UTC variant - this
   profile allows either (DM-TS-B or DM-UTC-B); B-LD makes the same choice.
-- F-REINIT is the pattern shared by B-AAC/B-ASC/B-LSC - `PasswordAccepted`,
-  `ReinitializeDevice`, and the main-loop's deferred-restart block using
+- F-REINIT is the pattern shared by B-AAC/B-ASC/B-LSC - `ReinitializeDevice`
+  (password checked with `CASExampleHelper::PasswordMatches` against
+  `--dcc-password`), and the main-loop's deferred-restart block using
   `CASExampleHelper::RequestRestart`/`RestartDue`. **Never act on a restart
   inside the `ReinitializeDevice` callback itself** - the SimpleAck has not
   reached the wire yet at that point; always defer to the main loop.
@@ -137,9 +139,9 @@ commands a write - use a BACnet client).
 - F-COVM: unchanged from B-EM - `BACnetStack_SetPropertySubscribable` on two
   properties of Analog Input 1, plus `BACnetStack_SetCOVMultipleSettings`.
 - Intrinsic alarming: unchanged from B-EM - see B-EM's AGENTS.md.
-- DeviceCommunicationControl (DM-DCC-B): unchanged from B-EM. Shares
-  `PasswordAccepted` with `ReinitializeDevice` in this repository (B-EM had
-  its own inline password check since it had no `ReinitializeDevice`).
+- DeviceCommunicationControl (DM-DCC-B): unchanged from B-EM. It checks the
+  `--dcc-password` password with `CASExampleHelper::PasswordMatches`, as
+  `ReinitializeDevice` does; `tests/dcc_test.py` covers both.
 - Match the surrounding code style: `const`-correct parameters, check every stack
   return value, keep `main.cpp` linear and well-commented.
 - **Never edit `common/` in this repo alone** - it is a vendored copy shared by
@@ -194,7 +196,8 @@ read-only Elevator Monitor) and adds commands. The commandable outputs (the
 `Commandable` struct and the Set callbacks) are B-SA-CPP's pattern; the
 elevator objects, their list callbacks, COV on two properties, the intrinsic
 alarming and DeviceCommunicationControl are B-EM-CPP's, with the landing-call
-write added here; the device clock and TimeSynchronization are B-LD-CPP's;
+write added here; the device clock and TimeSynchronization are B-AAC-CPP's
+clock offset (first B-LD-CPP's synced date-time);
 ReinitializeDevice with the deferred restart is the B-AAC/B-ASC/B-LSC pattern;
 the writable Recipient_List follows B-AAC-CPP. `simulation/` is shared with
 B-EM-CPP. B-AEC-CPP was later seeded from this repository. The `d` key was

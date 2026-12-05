@@ -82,13 +82,14 @@ def parser(description):
     return arguments
 
 
-def start_controller(args, recipient_port=None, label="elevator controller"):
-    """Start the example with its simulation control channel on --port + 1 and, if given, the
-    test event recipient (a Workstation's port) as Crimson's confirmed recipient."""
+def start_controller(args, recipient_port=None, label="elevator controller", options=()):
+    """Start the example with its simulation control channel on --port + 1, `options` added to
+    its command line and, if given, the test event recipient (a Workstation's port) as
+    Crimson's confirmed recipient."""
     environment = {"BEC_SIMULATION_CONTROL_PORT": str(args.port + 1)}
     if recipient_port is not None:
         environment["BEC_TEST_EVENT_RECIPIENT_PORT"] = str(recipient_port)
-    return wiretest.start(args.exe, ["--port", args.port], label, environment)
+    return wiretest.start(args.exe, ["--port", args.port, *options], label, environment)
 
 
 def control(args):

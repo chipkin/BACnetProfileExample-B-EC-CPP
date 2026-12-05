@@ -111,6 +111,16 @@ Chartreuse 55.0 at priority 8, then relinquished back to 20.0; Fuchsia priority
 5 beats 10; **When it fails**: Indigo state 9 (of 3) refused with Error
 VALUE_OUT_OF_RANGE, Present_Value unchanged.
 
+## `dcc_test.py` - DeviceCommunicationControl and ReinitializeDevice with a password
+
+Started with `--dcc-password olive`. **When it fails**: DISABLE_INITIATION with a
+wrong password or none, and ReinitializeDevice with a wrong password, are refused
+with SECURITY / PASSWORD_FAILURE; the deprecated DISABLE is refused with SERVICES /
+SERVICE_REQUEST_DENIED. With the right password, DISABLE_INITIATION is accepted and
+the controller still answers ReadProperty and Who-Is; ENABLE is accepted;
+ReinitializeDevice WARMSTART is accepted and the controller restarts. Started
+without `--dcc-password`, a request with no password is accepted.
+
 ## `discovery_test.py` - every listed property reads as a value
 
 The same walk as B-SS-CPP's discovery test; only the expected-object list
@@ -130,8 +140,8 @@ differs.
    property identifier for each property that exists within the object".
 4. Network Port 1's `IP_DNS_Server` (406), `FD_BBMD_Address` (418) and
    `FD_Subscription_Lifetime` (419) are each listed and read as a value - the
-   three reads Chipkin BACnet Explorer found failing on B-SS at stack 6.0.21
-   (B-SS-CPP #20-#22); every example has the same stack Network Port.
+   three reads Chipkin BACnet Explorer found failing on B-SS at stack 6.0.21;
+   every example has the same stack Network Port.
 
 ## What it found
 
