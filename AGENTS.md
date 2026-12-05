@@ -105,7 +105,7 @@ commands a write - use a BACnet client).
   issue links. Copy sources go in "Where the code came from" below.
   `main.cpp`'s sections are numbered 1..10 in file order.
 - F-TIMESYNC is the series' device clock, B-AAC-CPP's clock offset -
-  `g_clockOffsetSeconds`, `GetDeviceLocalTm`, `SetSystemTime`,
+  common/'s `SetClockOffsetSeconds` / `GetDeviceTime`, `GetDeviceLocalTm`, `SetSystemTime`,
   `GetPropertyDate`/`GetPropertyTime`: Local_Date / Local_Time read the host
   clock plus the offset the last TimeSynchronization set; COLDSTART clears it. Only
   `SERVICE_TIME_SYNCHRONIZATION` is enabled, not the UTC variant - this
