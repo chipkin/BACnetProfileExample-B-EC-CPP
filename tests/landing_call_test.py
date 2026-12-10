@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: CC0-1.0
 # Public-domain example code (CC0) - see ../LICENSE.
-"""B-EC Wire Test - the Profile Function: a landing call written over BACnet is served.
+"""B-EC Wire Test - what a B-EC is for: a landing call written over BACnet is served.
 
     python3 tests/landing_call_test.py [--exe build/BACnetExampleBEC] [--port 47833]
 
@@ -12,11 +12,11 @@ indicating either desired direction of travel or destination floor." Cl. 12.58.9
 Landing_Calls: "Each element of this list shall represent a currently active call for the
 group of lifts."
 
-The Peer is a Python client playing a landing-call panel. It writes Landing_Call_Control
+The client is a Python client playing a landing-call panel. It writes Landing_Call_Control
 (a raw BACnetLandingCallStatus - wiretest.services.landing_call_status) and watches the car over BACnet: a
 SubscribeCOVPropertyMultiple on the car, ReadPropertyMultiple snapshots, and reads of
 Landing_Calls / Assigned_Landing_Calls / Registered_Car_Call. Nothing reaches into the
-example except the Simulation's speed (the test-only control channel).
+example except the simulation's speed (the test-only control channel).
 
   1. Control: the car stands at floor 1, STOPPED, door CLOSED; no landing call is active;
      Landing_Call_Control reads floor 0, direction NONE; the car stays put.

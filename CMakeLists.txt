@@ -69,7 +69,7 @@ set(COMMON_SOURCES
     "${EXAMPLES_COMMON_DIR}/CASExampleHelper.cpp"
     "${EXAMPLES_COMMON_DIR}/SimpleUDP.cpp")
 
-# --- The elevator Simulation (README "What is Simulation") -------------------
+# --- The elevator simulation (README "What is simulated") -------------------
 # The lift car the controller runs, and the Wire Tests' test-only control
 # channel. Not BACnet; a real product drives its elevator instead.
 set(SIMULATION_SOURCES

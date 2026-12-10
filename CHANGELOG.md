@@ -7,6 +7,111 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-09
+
+### Added
+
+- **`--dcc-password <string>`**: the DeviceCommunicationControl and
+  ReinitializeDevice password, listed in `--help`. With one set, start-up
+  prints that a password is required (never the password).
+- **`tests/dcc_test.py`**: DeviceCommunicationControl and ReinitializeDevice
+  with `--dcc-password` - a wrong or missing password is refused with
+  PASSWORD_FAILURE, the right one accepted; disable-initiation keeps the
+  controller answering, enable restores it; without `--dcc-password` no
+  password is required.
+
+### Changed
+
+- Updated to CAS BACnet Stack 6.x `343774c8` (6.3.0, 2026-12-09). The PICS
+  Firmware Revision is now 6.3.0.0, and the VeriBACnet project (device snapshot,
+  EPICS and IUT description) is re-captured from the 6.3.0 build.
+- **README in the series order:** "What is the B-EC profile?", the device, the
+  scenario (with what is simulated and the alarms under it), what the example
+  supports, and the rest. It is written in plain words instead of internal
+  feature codes (F-OUTPUTS, F-COVM, F-ELEVATOR, F-TIMESYNC, F-REINIT), and the
+  note on what was checked by hand moved to `TODO.md` (#10).
+- **Links to the stack documentation on bacnetstack.com:** the B-EC and B-EM
+  profile pages, every BIBB in the table, building the examples and presets
+  (with what `STACK_OPTION_PROFILE_B_EC` leaves out), troubleshooting and debug
+  logging, the new-device checklist, object types, serving property values, the
+  property callbacks, the Network Port, the `BACnetStack_Tick()` lifecycle,
+  DeviceCommunicationControl, ReinitializeDevice, COV and alarms, DS-COVM-B,
+  acting as a client and the device clock. The README's "What is BACnet?" now
+  points to the BACnet primer.
+- **The profile example table** links each profile to its bacnetstack.com page,
+  and names the stack issues blocked examples wait on without linking them.
+- **`main.cpp`:** the file header says what the example does instead of which
+  repositories each part came from, and no longer points to a README section
+  that does not exist (#10). Sections are numbered 1 to 10 by what they do (the
+  old 1, 2, 2b-2h and 3) and named after it, not after the repository the code
+  came from. The property callback section explains the `errorCode` argument
+  itself, and the DeviceCommunicationControl section says what an unset
+  `errorCode` sends, instead of pointing to other repositories. The unused
+  Network Port `APDU_Length` branch is removed (the stack answers it), and the
+  demo Who-Is result is checked. `SetElevatorGroupLandingCallControl` is
+  `static`, like the other callbacks.
+- **DeviceCommunicationControl and ReinitializeDevice check the password with
+  the shared `CASExampleHelper::PasswordMatches()`**; the local
+  `PasswordAccepted()` is removed. The password is no longer a constant in
+  `main.cpp`: it is set with `--dcc-password` (default: none required).
+- **The device clock (DM-TS-B) keeps an offset from the host clock**, as the
+  other examples in the series do: TimeSynchronization sets the offset, and
+  `Local_Date` / `Local_Time` read the host clock plus the offset, so the
+  clock keeps running after a sync instead of standing still. A wildcard date
+  or time is ignored, and COLDSTART returns to the host clock.
+- **The simulation's console lines start `Simulation:`** (was `SIMULATION:`),
+  as in the rest of the series.
+- `tests/discovery_test.py` describes the Network Port checks instead of
+  citing tracker issue numbers. AGENTS.md's Run line lists `--dcc-password`
+  and `--xml`.
+- `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- **Plain words, no internal material:** feature tags, "NEW vs B-EM",
+  "canonical" and "copied verbatim" notes, history notes, internal stack file
+  names, private stack issue links, references to files the reader does not
+  have (`docs/colour-table.md`, `docs/menu-keys.md`), and undefined terms
+  ("Peer", "Failure Mode", "Profile Function", "Simulation") are gone from the
+  code, README, TUTORIAL, PICS, `docs/objects.json`, TODO and the Wire Tests.
+  A declined `Object_Name` is described as reading "Object <type>,<instance>",
+  as the stack now answers. Where the code came from is in AGENTS.md.
+  `docs/plan.md` (a stub) is removed.
+- **TODO.md lists only open items.** Moved here from it: after a car door fault
+  cleared, a held `Passenger_Alarm` was not re-judged (stack #3967), and
+  `SetPropertySubscribable` left `COV_Increment` absent (stack #4602); both were
+  fixed in the stack at `1e7dffe2b`.
+- Each service is enabled with its own `BACnetStack_SetServiceEnabled` call and
+  error message, as in the series template (B-SS-CPP), instead of a table and a
+  loop.
+- CI: the checkout no longer leaves the access token in `.git/config`
+  (`persist-credentials: false`). The Wire Tests step is named "Wire Tests": it
+  runs every script in `tests/`, not only discovery.
+- docs/PICS.md gives Firmware Revision 6.1.2.0, the stack this example is built
+  on.
+
+### Fixed
+
+- **A refused landing call said the wrong reason** (#10). The console always
+  printed "floor N is not served by this group", also for a valid floor with a
+  direction that is not a call button, and for a destination call whose
+  destination is its own floor. Each refusal now prints its own reason (floor,
+  destination not served, destination equal to the floor, or direction).
+  `tests/landing_call_failure_test.py` now also refuses a destination equal to
+  the floor and a STOPPED direction, and checks the console reason of every
+  refusal.
+- **A time sync now moves the clock the stack reads.** `SetSystemTime` sets
+  common/'s device clock (`CASExampleHelper::SetClockOffsetSeconds`), which
+  common/ hands the stack as its system time, and Local_Date / Local_Time are
+  served from it (`GetDeviceTime()`). The example kept an offset of its own that
+  only Local_Date / Local_Time used, so after a sync the stack's own time stamps
+  and COV subscription lifetimes stayed on the host clock. (Schedules and
+  Calendars already followed the sync: they read Local_Date / Local_Time.)
+- **The VeriBACnet project matches this build again**, so its 7.1.1 and 7.1.3
+  pass (they failed). The device snapshot is re-captured; the EPICS and IUT
+  description give Firmware_Revision 6.1.2.0 (they had 6.0.23.0), and the EPICS
+  lists the Network Port's BBMD_Accept_FD_Registrations,
+  BBMD_Broadcast_Distribution_Table and BBMD_Foreign_Device_Table, which stack
+  6.1.2 lists on every BACnet/IP port it can make a BBMD (Table 12-71.3,
+  footnote 4).
+
 ## [1.3.1] - 2026-11-02
 
 Built on CAS BACnet Stack 6.x (`1e7dffe2b`).

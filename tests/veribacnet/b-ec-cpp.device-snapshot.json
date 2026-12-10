@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-10-22T03:00:20.826Z",
+  "capturedAt": "2026-12-10T03:01:58.073Z",
   "derivedBibbs": [
     "AE-ACK-B",
     "AE-INFO-B",
@@ -9,6 +9,7 @@
     "DM-RD-B",
     "DM-TS-B",
     "DS-COV-B",
+    "DS-COVM-B",
     "DS-RP-B",
     "DS-RPM-B",
     "DS-WP-B",
@@ -16,14 +17,16 @@
   ],
   "errors": [],
   "iam": {
+    "address": "127.0.0.1",
     "deviceInstance": 389013,
     "maxApdu": 1476,
+    "port": 47833,
     "segmentation": "both",
     "vendorId": 389
   },
   "identity": {
-    "applicationSoftwareVersion": "1.3.1",
-    "firmwareRevision": "6.0.23.0",
+    "applicationSoftwareVersion": "1.4.0",
+    "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-EC",
     "objectName": "Chipkin Example B-EC",
     "protocolRevision": 30,
@@ -54,6 +57,13 @@
         "type": "analogInput"
       },
       "properties": {
+        "covIncrement": {
+          "status": "ok",
+          "value": {
+            "tag": "real",
+            "value": 1
+          }
+        },
         "eventState": {
           "status": "ok",
           "value": {
@@ -123,6 +133,7 @@
         }
       },
       "propertyList": [
+        "covIncrement",
         "eventState",
         "outOfService",
         "presentValue",
@@ -137,13 +148,10 @@
       },
       "properties": {
         "currentCommandPriority": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for analogOutput:1 currentCommandPriority has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"OptionalUnsigned\":{\"NULL\":{\"_datatype\":\"0\",\"_datatypeLabel\":\"Null\"}}}",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for analogOutput:1 currentCommandPriority has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"OptionalUnsigned\":{\"NULL\":{\"_datatype\":\"0\",\"_datatypeLabel\":\"Null\"}}}",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "null"
+          }
         },
         "eventState": {
           "status": "ok",
@@ -377,13 +385,10 @@
       },
       "properties": {
         "currentCommandPriority": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for binaryOutput:1 currentCommandPriority has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"OptionalUnsigned\":{\"NULL\":{\"_datatype\":\"0\",\"_datatypeLabel\":\"Null\"}}}",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for binaryOutput:1 currentCommandPriority has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"OptionalUnsigned\":{\"NULL\":{\"_datatype\":\"0\",\"_datatypeLabel\":\"Null\"}}}",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "null"
+          }
         },
         "eventState": {
           "status": "ok",
@@ -567,7 +572,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "1.3.1"
+            "value": "1.4.0"
           }
         },
         "databaseRevision": {
@@ -595,7 +600,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "6.0.23.0"
+            "value": "6.3.0.0"
           }
         },
         "localDate": {
@@ -603,8 +608,8 @@
           "value": {
             "tag": "date",
             "value": {
-              "day": 21,
-              "month": 10,
+              "day": 9,
+              "month": 12,
               "weekday": 3,
               "year": 2026
             }
@@ -617,8 +622,8 @@
             "value": {
               "hour": 20,
               "hundredths": 0,
-              "minute": 0,
-              "second": 10
+              "minute": 1,
+              "second": 58
             }
           }
         },
@@ -1086,13 +1091,10 @@
       },
       "properties": {
         "currentCommandPriority": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for multiStateOutput:1 currentCommandPriority has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"OptionalUnsigned\":{\"NULL\":{\"_datatype\":\"0\",\"_datatypeLabel\":\"Null\"}}}",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for multiStateOutput:1 currentCommandPriority has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"OptionalUnsigned\":{\"NULL\":{\"_datatype\":\"0\",\"_datatypeLabel\":\"Null\"}}}",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "null"
+          }
         },
         "eventState": {
           "status": "ok",
@@ -1318,7 +1320,7 @@
                 },
                 "processIdentifier": {
                   "tag": "unsignedInt",
-                  "value": 1
+                  "value": 0
                 },
                 "recipient": {
                   "tag": "address",
@@ -1460,6 +1462,27 @@
             "value": 47833
           }
         },
+        "bbmdAcceptFdRegistrations": {
+          "status": "ok",
+          "value": {
+            "tag": "boolean",
+            "value": false
+          }
+        },
+        "bbmdBroadcastDistributionTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
+          }
+        },
+        "bbmdForeignDeviceTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
+          }
+        },
         "changesPending": {
           "status": "ok",
           "value": {
@@ -1476,13 +1499,50 @@
           }
         },
         "commandValidationResult": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for networkPort:1 commandValidationResult has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"Health\":{\"Timestamp\":{\"_context\":\"0\",\"Date\":{\"_text\":\"Unspecified Month, Unspecified Day, Unspecified Year, Unspecified Day of Week\",\"_datatype\":\"10\",\"_datatypeLabel\":\"Date\",\"_day\":\"255\",\"_month\":\"255\",\"_weekday\":\"255\",\"_year\":\"255\"},\"Time\":{\"_text\":\"255:255:255.255\",\"_datatype\":\"11\",\"_datatypeLabel\":\"Time\",\"_hour\":\"255\",\"_hundredthSeconds\":\"255\",\"_minute\":\"255\",\"_second\":\"255\"}},\"Result\":{\"_context\":\"1\",\"ErrorClass\":{\"_text\":\"security\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"4\"},\"ErrorCode\":{\"_text\":\"success\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_val…",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for networkPort:1 commandValidationResult has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"Health\":{\"Timestamp\":{\"_context\":\"0\",\"Date\":{\"_text\":\"Unspecified Month, Unspecified Day, Unspecified Year, Unspecified Day of Week\",\"_datatype\":\"10\",\"_datatypeLabel\":\"Date\",\"_day\":\"255\",\"_month\":\"255\",\"_weekday\":\"255\",\"_year\":\"255\"},\"Time\":{\"_text\":\"255:255:255.255\",\"_datatype\":\"11\",\"_datatypeLabel\":\"Time\",\"_hour\":\"255\",\"_hundredthSeconds\":\"255\",\"_minute\":\"255\",\"_second\":\"255\"}},\"Result\":{\"_context\":\"1\",\"ErrorClass\":{\"_text\":\"security\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"4\"},\"ErrorCode\":{\"_text\":\"success\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_val…",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": [
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "date",
+                    "value": {
+                      "day": 255,
+                      "month": 255,
+                      "weekday": 255,
+                      "year": 2155
+                    }
+                  },
+                  {
+                    "tag": "time",
+                    "value": {
+                      "hour": 255,
+                      "hundredths": 255,
+                      "minute": 255,
+                      "second": 255
+                    }
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "name": "object",
+                    "tag": "enumerated",
+                    "value": 1
+                  },
+                  {
+                    "name": "success",
+                    "tag": "enumerated",
+                    "value": 84
+                  }
+                ]
+              }
+            ]
+          }
         },
         "fdBbmdAddress": {
           "status": "ok",
@@ -1603,13 +1663,6 @@
             "value": 2
           }
         },
-        "referencePort": {
-          "status": "ok",
-          "value": {
-            "tag": "unsignedInt",
-            "value": 4194303
-          }
-        },
         "reliability": {
           "status": "ok",
           "value": {
@@ -1642,6 +1695,9 @@
         "bacnetIpMode",
         "ipSubnetMask",
         "bacnetIpUdpPort",
+        "bbmdAcceptFdRegistrations",
+        "bbmdBroadcastDistributionTable",
+        "bbmdForeignDeviceTable",
         "changesPending",
         "command",
         "fdBbmdAddress",
@@ -1652,7 +1708,6 @@
         "networkNumberQuality",
         "networkType",
         "protocolLevel",
-        "referencePort",
         "commandValidationResult"
       ]
     },
@@ -1688,13 +1743,21 @@
           }
         },
         "landingCallControl": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for elevatorGroup:1 landingCallControl has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"LandingCallStatus\":{\"FloorNumber\":{\"_text\":\"0\",\"_context\":\"0\",\"_datatype\":\"2\",\"_datatypeLabel\":\"UnsignedInteger\",\"_value\":\"0\"},\"Direction\":{\"_text\":\"Unknown Enumeration Value (1)\",\"_context\":\"1\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"1\"}}}",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for elevatorGroup:1 landingCallControl has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"LandingCallStatus\":{\"FloorNumber\":{\"_text\":\"0\",\"_context\":\"0\",\"_datatype\":\"2\",\"_datatypeLabel\":\"UnsignedInteger\",\"_value\":\"0\"},\"Direction\":{\"_text\":\"Unknown Enumeration Value (1)\",\"_context\":\"1\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"1\"}}}",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": [
+              {
+                "tag": "unsignedInt",
+                "value": 0
+              },
+              {
+                "name": "Unknown Enumeration Value (1)",
+                "tag": "enumerated",
+                "value": 1
+              }
+            ]
+          }
         },
         "landingCalls": {
           "status": "ok",
@@ -1883,13 +1946,11 @@
           }
         },
         "assignedLandingCalls": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for lift:1 assignedLandingCalls has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"AssignedLandingCalls\":{\"LandingCalls\":{\"_context\":\"0\",\"_count\":\"0\"}}}",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for lift:1 assignedLandingCalls has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"AssignedLandingCalls\":{\"LandingCalls\":{\"_context\":\"0\",\"_count\":\"0\"}}}",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": []
+          }
         },
         "carDoorStatus": {
           "status": "ok",
@@ -1958,13 +2019,81 @@
           }
         },
         "eventTimeStamps": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for lift:1 eventTimeStamps has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"TimeStamp\":[{\"Datetime\":{\"Date\":{\"_text\":\"Unspecified Month, Unspecified Day, Unspecified Year, Unspecified Day of Week\",\"_datatype\":\"10\",\"_datatypeLabel\":\"Date\",\"_day\":\"255\",\"_month\":\"255\",\"_weekday\":\"255\",\"_year\":\"255\"},\"Time\":{\"_text\":\"255:255:255.255\",\"_datatype\":\"11\",\"_datatypeLabel\":\"Time\",\"_hour\":\"255\",\"_hundredthSeconds\":\"255\",\"_minute\":\"255\",\"_second\":\"255\"}}},{\"Datetime\":{\"Date\":{\"_text\":\"Unspecified Month, Unspecified Day, Unspecified Year, Unspecified Day of Week\",\"_datatype\":\"10\",\"_datatypeLabel\":\"Date\",\"_day\":\"255\",\"_month\":\"255\",\"_weekday\":\"255\",\"_year\":\"255\"},\"…",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for lift:1 eventTimeStamps has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"TimeStamp\":[{\"Datetime\":{\"Date\":{\"_text\":\"Unspecified Month, Unspecified Day, Unspecified Year, Unspecified Day of Week\",\"_datatype\":\"10\",\"_datatypeLabel\":\"Date\",\"_day\":\"255\",\"_month\":\"255\",\"_weekday\":\"255\",\"_year\":\"255\"},\"Time\":{\"_text\":\"255:255:255.255\",\"_datatype\":\"11\",\"_datatypeLabel\":\"Time\",\"_hour\":\"255\",\"_hundredthSeconds\":\"255\",\"_minute\":\"255\",\"_second\":\"255\"}}},{\"Datetime\":{\"Date\":{\"_text\":\"Unspecified Month, Unspecified Day, Unspecified Year, Unspecified Day of Week\",\"_datatype\":\"10\",\"_datatypeLabel\":\"Date\",\"_day\":\"255\",\"_month\":\"255\",\"_weekday\":\"255\",\"_year\":\"255\"},\"…",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": [
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "date",
+                    "value": {
+                      "day": 255,
+                      "month": 255,
+                      "weekday": 255,
+                      "year": 2155
+                    }
+                  },
+                  {
+                    "tag": "time",
+                    "value": {
+                      "hour": 255,
+                      "hundredths": 255,
+                      "minute": 255,
+                      "second": 255
+                    }
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "date",
+                    "value": {
+                      "day": 255,
+                      "month": 255,
+                      "weekday": 255,
+                      "year": 2155
+                    }
+                  },
+                  {
+                    "tag": "time",
+                    "value": {
+                      "hour": 255,
+                      "hundredths": 255,
+                      "minute": 255,
+                      "second": 255
+                    }
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "date",
+                    "value": {
+                      "day": 255,
+                      "month": 255,
+                      "weekday": 255,
+                      "year": 2155
+                    }
+                  },
+                  {
+                    "tag": "time",
+                    "value": {
+                      "hour": 255,
+                      "hundredths": 255,
+                      "minute": 255,
+                      "second": 255
+                    }
+                  }
+                ]
+              }
+            ]
+          }
         },
         "faultSignals": {
           "status": "ok",
@@ -1988,13 +2117,124 @@
           }
         },
         "landingDoorStatus": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for lift:1 landingDoorStatus has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"LandingDoorStatus\":{\"LandingDoors\":{\"_context\":\"0\",\"_count\":\"8\",\"LandingDoor\":[{\"FloorNumber\":{\"_text\":\"1\",\"_context\":\"0\",\"_datatype\":\"2\",\"_datatypeLabel\":\"UnsignedInteger\",\"_value\":\"1\"},\"DoorStatus\":{\"_text\":\"Unknown Enumeration Value (0)\",\"_context\":\"1\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"0\"}},{\"FloorNumber\":{\"_text\":\"2\",\"_context\":\"0\",\"_datatype\":\"2\",\"_datatypeLabel\":\"UnsignedInteger\",\"_value\":\"2\"},\"DoorStatus\":{\"_text\":\"Unknown Enumeration Value (8)\",\"_context\":\"1\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"8\"}},{\"FloorNumber\":{\"_text\":\"3\",…",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for lift:1 landingDoorStatus has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"LandingDoorStatus\":{\"LandingDoors\":{\"_context\":\"0\",\"_count\":\"8\",\"LandingDoor\":[{\"FloorNumber\":{\"_text\":\"1\",\"_context\":\"0\",\"_datatype\":\"2\",\"_datatypeLabel\":\"UnsignedInteger\",\"_value\":\"1\"},\"DoorStatus\":{\"_text\":\"Unknown Enumeration Value (0)\",\"_context\":\"1\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"0\"}},{\"FloorNumber\":{\"_text\":\"2\",\"_context\":\"0\",\"_datatype\":\"2\",\"_datatypeLabel\":\"UnsignedInteger\",\"_value\":\"2\"},\"DoorStatus\":{\"_text\":\"Unknown Enumeration Value (8)\",\"_context\":\"1\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"8\"}},{\"FloorNumber\":{\"_text\":\"3\",…",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": [
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 1
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (0)",
+                    "tag": "enumerated",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 2
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (8)",
+                    "tag": "enumerated",
+                    "value": 8
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 3
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (8)",
+                    "tag": "enumerated",
+                    "value": 8
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 4
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (8)",
+                    "tag": "enumerated",
+                    "value": 8
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 5
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (8)",
+                    "tag": "enumerated",
+                    "value": 8
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 6
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (8)",
+                    "tag": "enumerated",
+                    "value": 8
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 7
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (8)",
+                    "tag": "enumerated",
+                    "value": 8
+                  }
+                ]
+              },
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 8
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (8)",
+                    "tag": "enumerated",
+                    "value": 8
+                  }
+                ]
+              }
+            ]
+          }
         },
         "notificationClass": {
           "status": "ok",
@@ -2051,13 +2291,11 @@
           }
         },
         "registeredCarCall": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadPropertyMultiple-ACK for lift:1 registeredCarCall has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"LiftCarCallList\":{\"FloorNumbers\":{\"_context\":\"0\",\"_count\":\"0\"}}}",
-            "path": "rpm"
-          },
-          "reason": "decode failed: ReadPropertyMultiple-ACK for lift:1 registeredCarCall has a PropertyValue shape the decoder does not handle: {\"_context\":\"4\",\"LiftCarCallList\":{\"FloorNumbers\":{\"_context\":\"0\",\"_count\":\"0\"}}}",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": []
+          }
         },
         "reliability": {
           "status": "ok",
@@ -2132,11 +2370,11 @@
   ],
   "pollPath": "rpm-all",
   "pollWarnings": [],
-  "segmentationSupported": "segmentedBoth",
+  "segmentationSupported": "both",
   "servicesSupported": [
     "acknowledgeAlarm",
     "confirmedEventNotification",
-    "subscribeCOV",
+    "subscribeCov",
     "readProperty",
     "readPropertyMultiple",
     "writeProperty",
@@ -2150,7 +2388,7 @@
     "whoHas",
     "whoIs",
     "getEventInformation",
-    "subscribeCOVPropertyMultiple"
+    "subscribeCovPropertyMultiple"
   ],
   "target": {
     "address": "127.0.0.1",

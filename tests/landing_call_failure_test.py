@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: CC0-1.0
 # Public-domain example code (CC0) - see ../LICENSE.
-"""B-EC Wire Test - Failure Modes: a call the group cannot serve, and a car that is faulted.
+"""B-EC Wire Test - when it fails: a call the group cannot serve, and a car that is faulted.
 
     python3 tests/landing_call_failure_test.py [--exe build/BACnetExampleBEC] [--port 47833]
 
-  A. A floor this group does not serve. The car serves universal floors 1-8. A landing call
-     for floor 9, for floor 0, or a destination call from 2 to 9 is refused with an Error;
-     Landing_Calls stays empty, Landing_Call_Control keeps its last accepted value, and the car
-     does not move.
+  A. A call this group cannot serve. The car serves universal floors 1-8. A landing call
+     for floor 9 or floor 0, a destination call from 2 to 9 or from 4 to 4, and a direction
+     call whose direction is not a call button (STOPPED) are refused with an Error, and the
+     console names the reason for each; Landing_Calls stays empty, Landing_Call_Control keeps
+     its last accepted value, and the car does not move.
 
   B. A faulted car. Cl. 12.59.32 Fault_Signals: "DOOR_CLOSING_FAULT  A door is failing to
      close"; cl. 12.59: "For reliability-evaluation, the FAULT_LISTED fault algorithm can be
      applied"; cl. 13.2.5.3: "For all transitions to, or from, the FAULT state, the
      corresponding event notification shall use the Event Type CHANGE_OF_RELIABILITY."
-       1. A landing call brings the car to floor 3; something blocks the doorway (Simulation).
+       1. A landing call brings the car to floor 3; something blocks the doorway (the simulation).
           The door cannot close: Fault_Signals = { DOOR_CLOSING_FAULT }, Reliability
           FAULTS_LISTED, Event_State FAULT, and the operator workstation (a confirmed
           recipient, test-only BEC_TEST_EVENT_RECIPIENT_PORT) gets a NORMAL -> FAULT
@@ -62,12 +63,16 @@ def main():
         record("Control: the car served it - floor 2, Landing_Calls empty",
                start is not None and start[0] == 2 and setup.landing_calls(workstation, args.port) == [],
                f"read {start}")
-        for name, floor, direction, destination in (("floor 9, UP", 9, DIRECTION_UP, None),
-                                                     ("floor 0, UP", 0, DIRECTION_UP, None),
-                                                     ("floor 2, destination 9", 2, None, 9)):
+        for name, floor, direction, destination, reason in (
+                ("floor 9, UP", 9, DIRECTION_UP, None, "floor 9 is not served"),
+                ("floor 0, UP", 0, DIRECTION_UP, None, "floor 0 is not served"),
+                ("floor 2, destination 9", 2, None, 9, "destination 9 is not served"),
+                ("floor 4, destination 4", 4, None, 4, "destination 4 is the floor the call was made from"),
+                ("floor 4, direction STOPPED", 4, DIRECTION_STOPPED, None, "direction 2 is not a landing call button")):
             answer = setup.write_landing_call(workstation, args.port, floor, direction=direction, destination=destination)
-            record(f"Landing_Call_Control = {name} (not served by this group) is refused with an Error",
+            record(f"Landing_Call_Control = {name} (a call this group cannot serve) is refused with an Error",
                    answer.answered and answer.frame.pdu_type == wiretest.PDU_ERROR, answer.describe())
+            record(f"... and the console says why: \"{reason}\"", reason in example.output())
         record("Refused calls are not active: Landing_Calls is empty", setup.landing_calls(workstation, args.port) == [])
         record("Landing_Call_Control still reads the last accepted call (floor 2, UP)",
                setup.landing_call_control(workstation, args.port) == {"floor": 2, "direction": DIRECTION_UP},

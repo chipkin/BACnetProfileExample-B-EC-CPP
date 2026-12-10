@@ -6,7 +6,7 @@
     python3 tests/outputs_test.py [--exe build/BACnetExampleBEC] [--port 47833]
 
 Analog Output 1 "Chartreuse", Binary Output 1 "Fuchsia" and Multi-state Output 1 "Indigo" are
-the F-OUTPUTS block (canonical in B-SA-CPP): commandable objects whose Present_Value the stack
+the commandable outputs: objects whose Present_Value the stack
 resolves from a 16-slot Priority_Array plus Relinquish_Default (135-2024 cl. 19.2). They drive
 nothing in this example; this test proves they arbitrate as the clause says.
 
@@ -14,7 +14,7 @@ nothing in this example; this test proves they arbitrate as the clause says.
      55.0 (Priority_Array[8] = 55.0); writing NULL at 8 relinquishes it back to 20.0.
   2. Fuchsia: ACTIVE at priority 10, then INACTIVE at priority 5 - the higher priority (5) wins;
      relinquish 5 and ACTIVE at 10 shows through.
-  3. Failure Mode: Indigo has 3 states; a write of state 9 is refused with Error
+  3. When it fails: Indigo has 3 states; a write of state 9 is refused with Error
      VALUE_OUT_OF_RANGE and Present_Value is unchanged.
 """
 import sys
@@ -64,7 +64,7 @@ def main():
         record("Relinquish priority 5: ACTIVE at 10 shows through", value(client, args.port, FUCHSIA) == ACTIVE,
                f"read {value(client, args.port, FUCHSIA)}")
 
-        # --- 3. Failure Mode: Indigo, state 9 of 3 ---------------------------------------------------
+        # --- 3. When it fails: Indigo, state 9 of 3 ---------------------------------------------------
         before = value(client, args.port, INDIGO)
         answer = setup.write(client, args.port, INDIGO, PROPERTY_PRESENT_VALUE, application_unsigned(9), 8)
         error = wiretest.error_class_and_code(answer.frame.payload) if answer.answered and \
